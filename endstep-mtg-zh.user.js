@@ -27,7 +27,7 @@
   const pageWin = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
 
   const API_BASE = 'https://mtgch.com/api/v2';
-  const DB_NAME = 'endstep_mtgch_zhs_cache_v1';
+  const DB_NAME = 'endstep_mtgch_zhs_cache_v2';
   const DB_STORE = 'cards';
 
   const CACHE_TTL_OK_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
@@ -725,9 +725,20 @@
     return null;
   }
 
+  function extractFaceText(face) {
+    if (!face || typeof face !== 'object') return null;
+    const name = (face.name_atomic || face.name_zhs || '').trim();
+    const nameEn = (face.name || '').trim();
+    const typeLine = (face.type_line_atomic || face.type_line_zhs || '').trim();
+    const typeLineEn = (face.type_line_en || '').trim();
+    const oracleHtml = (face.oracle_text_atomic_html || face.oracle_text_zhs_html || '').trim();
+    if (!name && !typeLine && !oracleHtml) return null;
+    return { name, nameEn, typeLine, typeLineEn, oracleHtml };
+  }
+
   function extractFaceUrisFromResultItem(item) {
     if (!item || typeof item !== 'object') {
-      return { front: null, back: null, sfFront: null, sfBack: null };
+      return { front: null, back: null, sfFront: null, sfBack: null, face0Text: null, face1Text: null };
     }
 
     let front = pickUris(item.zhs_image_uris);
@@ -735,9 +746,11 @@
       front = { small: item.zhs_image_url, normal: item.zhs_image_url, large: item.zhs_image_url, art_crop: null };
     }
     const sfFront = pickMirrorUris(item.image_uris, item.image_url, item.art_crop);
+    const face0Text = extractFaceText(item);
 
     let back = null;
     let sfBack = null;
+    let face1Text = null;
     if (Array.isArray(item.other_faces) && item.other_faces.length > 0) {
       const f1 = item.other_faces[0];
       if (f1) {
@@ -746,10 +759,11 @@
           back = { small: f1.zhs_image_url, normal: f1.zhs_image_url, large: f1.zhs_image_url, art_crop: null };
         }
         sfBack = pickMirrorUris(f1.image_uris, f1.image_url, f1.art_crop);
+        face1Text = extractFaceText(f1);
       }
     }
 
-    return { front, back, sfFront, sfBack };
+    return { front, back, sfFront, sfBack, face0Text, face1Text };
   }
 
   function findZhsInVersions(versions, isDfc) {
@@ -835,8 +849,12 @@
     const exactBack = f1 ? pickUris(f1.zhs_image_uris) : null;
     const sfFront = f0 ? pickMirrorUris(f0.image_uris, null, f0.image_uris?.art_crop) : null;
     const sfBack = f1 ? pickMirrorUris(f1.image_uris, null, f1.image_uris?.art_crop) : null;
+    const face0Text = extractFaceText(f0);
+    const face1Text = extractFaceText(f1);
     const { fallbackFront, fallbackBack } = findZhsInVersions(data.versions, isDfc);
-    const hasAny = Boolean(exactFront || exactBack || fallbackFront || fallbackBack || sfFront || sfBack);
+    const hasAny = Boolean(
+      exactFront || exactBack || fallbackFront || fallbackBack || sfFront || sfBack || face0Text || face1Text
+    );
     return {
       key,
       status: hasAny ? 'ok' : 'none',
@@ -846,7 +864,9 @@
       fallbackBack,
       sfFront,
       sfBack,
-      cardName: data.primary_name || f0?.name_zhs || f0?.name || '',
+      face0Text,
+      face1Text,
+      cardName: data.primary_name || face0Text?.name || f0?.name || '',
       updatedAt: Date.now(),
     };
   }
@@ -893,8 +913,8 @@
         if (nameRes.status === 200 && nameRes.data && Array.isArray(nameRes.data.items)) {
           const item = findBestItemForName(nameRes.data.items, meta.name.toLowerCase());
           if (item) {
-            const { front, back, sfFront, sfBack } = extractFaceUrisFromResultItem(item);
-            const hasAny = Boolean(front || back || sfFront || sfBack);
+            const { front, back, sfFront, sfBack, face0Text, face1Text } = extractFaceUrisFromResultItem(item);
+            const hasAny = Boolean(front || back || sfFront || sfBack || face0Text || face1Text);
             return {
               key: meta.key,
               status: hasAny ? 'ok' : 'none',
@@ -904,7 +924,9 @@
               fallbackBack: back,
               sfFront,
               sfBack,
-              cardName: item.name_atomic || item.name_zhs || item.name || meta.name,
+              face0Text,
+              face1Text,
+              cardName: face0Text?.name || item.name || meta.name,
               updatedAt: Date.now(),
             };
           }
@@ -939,8 +961,8 @@
       if (res.status === 200 && res.data && Array.isArray(res.data.items)) {
         const item = findBestItemForName(res.data.items, meta.name.toLowerCase());
         if (item) {
-          const { front, back, sfFront, sfBack } = extractFaceUrisFromResultItem(item);
-          const hasAny = Boolean(front || back || sfFront || sfBack);
+          const { front, back, sfFront, sfBack, face0Text, face1Text } = extractFaceUrisFromResultItem(item);
+          const hasAny = Boolean(front || back || sfFront || sfBack || face0Text || face1Text);
           return {
             key: meta.key,
             status: hasAny ? 'ok' : 'none',
@@ -951,7 +973,9 @@
             fallbackBack: back,
             sfFront,
             sfBack,
-            cardName: item.name_atomic || item.name_zhs || item.name || meta.name,
+            face0Text,
+            face1Text,
+            cardName: face0Text?.name || item.name || meta.name,
             updatedAt: Date.now(),
           };
         }
@@ -1131,7 +1155,8 @@
         }
 
         const isDfc = Boolean(item.is_double_faced) || (Array.isArray(item.other_faces) && item.other_faces.length > 0);
-        const { front: exactFront, back: exactBack, sfFront, sfBack } = extractFaceUrisFromResultItem(item);
+        const { front: exactFront, back: exactBack, sfFront, sfBack, face0Text, face1Text } =
+          extractFaceUrisFromResultItem(item);
         const oracleId = typeof item.oracle_id === 'string' ? item.oracle_id.toLowerCase() : '';
 
         const draft = {
@@ -1144,7 +1169,9 @@
           fallbackBack: null,
           sfFront,
           sfBack,
-          cardName: item.name_atomic || item.name_zhs || item.name || m.name || '',
+          face0Text,
+          face1Text,
+          cardName: face0Text?.name || item.name || m.name || '',
         };
         draftByKey.set(m.key, draft);
 
@@ -1158,6 +1185,8 @@
             fallbackBack: null,
             sfFront,
             sfBack,
+            face0Text,
+            face1Text,
             cardName: draft.cardName,
             updatedAt: Date.now(),
           };
@@ -1186,12 +1215,14 @@
             if (!item || typeof item.oracle_id !== 'string') continue;
             const targets = oracleFallbackNeeded.get(item.oracle_id.toLowerCase());
             if (!targets) continue;
-            const { front, back } = extractFaceUrisFromResultItem(item);
+            const { front, back, face0Text, face1Text } = extractFaceUrisFromResultItem(item);
             for (const tk of targets) {
               const draft = draftByKey.get(tk);
               if (!draft) continue;
               if (!draft.fallbackFront && front) draft.fallbackFront = front;
               if (!draft.fallbackBack && back) draft.fallbackBack = back;
+              if (!draft.face0Text && face0Text) draft.face0Text = face0Text;
+              if (!draft.face1Text && face1Text) draft.face1Text = face1Text;
             }
           }
         }
@@ -1199,7 +1230,14 @@
 
       for (const [key, draft] of draftByKey.entries()) {
         const hasAny = Boolean(
-          draft.exactFront || draft.exactBack || draft.fallbackFront || draft.fallbackBack || draft.sfFront || draft.sfBack
+          draft.exactFront ||
+            draft.exactBack ||
+            draft.fallbackFront ||
+            draft.fallbackBack ||
+            draft.sfFront ||
+            draft.sfBack ||
+            draft.face0Text ||
+            draft.face1Text
         );
         const rec = {
           key,
@@ -1210,6 +1248,8 @@
           fallbackBack: draft.fallbackBack,
           sfFront: draft.sfFront,
           sfBack: draft.sfBack,
+          face0Text: draft.face0Text,
+          face1Text: draft.face1Text,
           cardName: draft.cardName,
           updatedAt: Date.now(),
         };
@@ -1284,8 +1324,8 @@
           continue;
         }
 
-        const { front, back, sfFront, sfBack } = extractFaceUrisFromResultItem(item);
-        const hasAny = Boolean(front || back || sfFront || sfBack);
+        const { front, back, sfFront, sfBack, face0Text, face1Text } = extractFaceUrisFromResultItem(item);
+        const hasAny = Boolean(front || back || sfFront || sfBack || face0Text || face1Text);
         const rec = {
           key: m.key,
           status: hasAny ? 'ok' : 'none',
@@ -1296,7 +1336,9 @@
           fallbackBack: back,
           sfFront,
           sfBack,
-          cardName: item.name_atomic || item.name_zhs || item.name || m.name,
+          face0Text,
+          face1Text,
+          cardName: face0Text?.name || item.name || m.name,
           updatedAt: Date.now(),
         };
         memCache.set(m.key, rec);
@@ -1506,6 +1548,9 @@
         if (img.dataset.mtgchKey === key) {
           applyRecordToImg(img, rec, key);
         }
+      }
+      if (settings.translateUI) {
+        scanAllCardDetailDialogs();
       }
     }
     recountReplaced();
@@ -1935,7 +1980,19 @@
     ['Back to game', '回到对局'],
     ['Start another game', '开始新对局'],
     ['Leave game', '离开对局'],
-    ['Your move', '轮到你操作'],
+    ['Your move', '轮到你'],
+    ['skip ahead', '快速跳过'],
+    ['Skip ahead', '快速跳过'],
+    ['OPP TURN', '对手回合'],
+    ['Opp turn', '对手回合'],
+    ['Opp Turn', '对手回合'],
+    ['YOUR TURN', '你的回合'],
+    ['Your Turn', '你的回合'],
+    ['You have won the coin toss,', '你赢得了猜先，'],
+    ['. Would you like to play or draw?', '。要选先手还是后手？'],
+    ['Would you like to play or draw?', '要选先手还是后手？'],
+    ['Passing left', '向左传包'],
+    ['Passing right', '向右传包'],
     ['Go', '前往'],
     ['Still in a game', '你仍在另一局对战中'],
     ["You're still in another game. Concede it to start a new one?", '你还有未结束的对局，是否投降并开始新对局？'],
@@ -2846,14 +2903,41 @@
     [/^Keep this (\d+)-card hand, or mulligan\?$/, (_, n) => `保留这手 ${n} 张牌，还是调度？`],
     [/^Mulligan to (\d+)$/, (_, n) => `调度至 ${n} 张`],
     [
-      /^Confirm\s*·\s*You have won the coin toss, (.+?)\. Would you like to play or draw\?$/,
-      (_, p) => `确认 · 你赢得了猜先，${p}。请选择先手还是后手？`,
+      /^(?:Confirm\s*·\s*)?You have won the coin toss, (.+?)\. Would you like to play or draw\?$/,
+      (_, p) => `你赢得了猜先，${p}。要选先手还是后手？`,
     ],
     [
-      /^You lost the last game, (.+?)\. Would you like to play or draw\?$/,
-      (_, p) => `你输掉了上一局，${p}。请选择先手还是后手？`,
+      /^(?:Confirm\s*·\s*)?You lost the last game, (.+?)\. Would you like to play or draw\?$/,
+      (_, p) => `你输掉了上一局，${p}。要选先手还是后手？`,
     ],
+    [/^OPP TURN\s+T(\d+)$/i, (_, n) => `对手回合 T${n}`],
+    [/^YOUR TURN\s+T(\d+)$/i, (_, n) => `你的回合 T${n}`],
     [/^T(\d+)$/, (_, n) => `第${n}回合`],
+    [/^Pack (\d+)\s*·\s*Pick (\d+)$/, (_, a, b) => `第 ${a} 包 · 第 ${b} 抓`],
+    [/^(\d+)s ago$/, (_, n) => `${n} 秒前`],
+    [/^(\d+)m ago$/, (_, n) => `${n} 分钟前`],
+    [/^(\d+)h ago$/, (_, n) => `${n} 小时前`],
+    [/^(\d+)d ago$/, (_, n) => `${n} 天前`],
+    [/^(\d+) days? ago$/, (_, n) => `${n} 天前`],
+    [/^Select (\d+) cards? to put on the bottom of your library\.?$/i, (_, n) => `选择 ${n} 张牌置于你的牌库底。`],
+    [/^Put (\d+) cards? on the bottom of your library\.?$/i, (_, n) => `将 ${n} 张牌置于你的牌库底。`],
+    [/^(?:Select|Choose) (\d+) cards? to discard\.?$/i, (_, n) => `选择弃掉 ${n} 张牌。`],
+    [/^(?:Select|Choose) a card to discard\.?$/i, () => '选择弃掉 1 张牌。'],
+    [/^(?:Select|Choose) a color\.?$/i, () => '选择一种颜色。'],
+    [/^(?:Select|Choose) a creature type\.?$/i, () => '选择一个生物类别。'],
+    [/^(?:Select|Choose) a card type\.?$/i, () => '选择一个卡牌类别。'],
+    [/^(?:Select|Choose) a player\.?$/i, () => '选择一位牌手。'],
+    [/^(?:Select|Choose) a target\.?$/i, () => '选择一个目标。'],
+    [/^(?:Select|Choose) up to (\d+) targets?\.?$/i, (_, n) => `选择至多 ${n} 个目标。`],
+    [/^(?:Select|Choose) (\d+) targets?\.?$/i, (_, n) => `选择 ${n} 个目标。`],
+    [/^Choose a value for X\.?$/i, () => '选择 X 的数值。'],
+    [/^Choose one\s*[—:-]?$/i, () => '选择一项：'],
+    [/^Choose two\s*[—:-]?$/i, () => '选择两项：'],
+    [/^Pay (.+)\?$/, (_, c) => `是否支付 ${c}？`],
+    [/^Draw a card\?$/i, () => '是否抓一张牌？'],
+    [/^Shuffle your library\?$/i, () => '是否洗你的牌库？'],
+    [/^Reveal (.+)\?$/i, (_, x) => `是否展示 ${x}？`],
+    [/^Look at the top (\d+) cards? of your library\.?$/i, (_, n) => `检视你牌库顶的 ${n} 张牌。`],
     [/^T (\d+)\s*·\s*Your turn\s*·\s*(.+)$/, (_, n, ph) => `第 ${n} 回合 · 你的回合 · ${translateSubTerm(ph)}`],
     [/^T (\d+)\s*·\s*Opponent's turn\s*·\s*(.+)$/, (_, n, ph) => `第 ${n} 回合 · 对手回合 · ${translateSubTerm(ph)}`],
     [/^T (\d+)\s*·\s*Your turn$/, (_, n) => `第 ${n} 回合 · 你的回合`],
@@ -3047,6 +3131,206 @@
     }
   }
 
+  function symbolToScryfallCode(token) {
+    const inner = token.replace(/^\{|\}$/g, '').trim().toUpperCase();
+    if (inner === '1/2') return 'HALF';
+    return inner.replace(/\//g, '');
+  }
+
+  function buildOracleFragmentFromMtgchHtml(oracleHtml) {
+    const frag = document.createDocumentFragment();
+    if (!oracleHtml) return frag;
+
+    const doc = new DOMParser().parseFromString(`<div>${oracleHtml}</div>`, 'text/html');
+    const root = doc.body.firstElementChild;
+    if (!root) return frag;
+
+    const paragraphs = root.querySelectorAll('p');
+    const blocks = paragraphs.length > 0 ? Array.from(paragraphs) : [root];
+
+    for (let i = 0; i < blocks.length; i++) {
+      const block = blocks[i];
+      const p = document.createElement('p');
+      p.style.cssText = 'margin:0 0 0.55em 0;line-height:1.5;';
+      if (i === blocks.length - 1) p.style.marginBottom = '0';
+
+      for (const child of Array.from(block.childNodes)) {
+        if (child.nodeType === Node.TEXT_NODE) {
+          p.appendChild(document.createTextNode(child.textContent || ''));
+        } else if (child.nodeType === Node.ELEMENT_NODE) {
+          if (child.classList && child.classList.contains('chromana')) {
+            const sym = (child.textContent || '').trim();
+            const code = symbolToScryfallCode(sym);
+            if (code) {
+              const symImg = document.createElement('img');
+              symImg.className = 'es-pip';
+              symImg.alt = sym;
+              symImg.src = `https://svgs.scryfall.io/card-symbols/${encodeURIComponent(code)}.svg`;
+              symImg.style.cssText = 'display:inline-block;height:1.05em;width:auto;vertical-align:-0.16em;margin:0 1px;';
+              p.appendChild(symImg);
+            } else {
+              p.appendChild(document.createTextNode(sym));
+            }
+          } else {
+            p.appendChild(document.createTextNode(child.textContent || ''));
+          }
+        }
+      }
+
+      if (p.childNodes.length > 0) frag.appendChild(p);
+    }
+
+    return frag;
+  }
+
+  const detailTextNodesMap = new WeakMap(); // dialog -> Map<Text, { orig, applied }>
+
+  function normalizeTypeLineForCompare(s) {
+    return (s || '').replace(/[\u2014\u2013]/g, '-').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+
+  function restoreCardDetailDialog(dialog, oracleEl) {
+    if (oracleEl) {
+      if (oracleEl.dataset.mtgchOrigHidden === '1') {
+        oracleEl.style.display = '';
+        delete oracleEl.dataset.mtgchOrigHidden;
+      }
+      const sib = oracleEl.nextElementSibling;
+      if (sib && sib.classList && sib.classList.contains('mtgch-zh-oracle')) {
+        sib.style.display = 'none';
+      }
+    }
+    if (dialog) {
+      const saved = detailTextNodesMap.get(dialog);
+      if (saved) {
+        for (const [tn, st] of saved.entries()) {
+          if (tn.isConnected && tn.nodeValue === st.applied) {
+            tn.nodeValue = st.orig;
+          }
+        }
+        saved.clear();
+      }
+      delete dialog.dataset.mtgchDetailSig;
+    }
+  }
+
+  function translateCardDetailDialog(oracleEl) {
+    if (!oracleEl || !oracleEl.isConnected) return;
+    const dialog = oracleEl.closest('[role="dialog"]');
+    if (!dialog) return;
+
+    if (!settings.translateUI || isAltPeeking) {
+      restoreCardDetailDialog(dialog, oracleEl);
+      return;
+    }
+
+    const img = dialog.querySelector('img[data-mtgch-key]') || dialog.querySelector('img[data-testid="card-img"]');
+    if (!img) return;
+    if (!img.dataset.mtgchKey) processImg(img);
+    const key = img.dataset.mtgchKey;
+    if (!key) return;
+
+    const rec = memCache.get(key);
+    if (!isRecordFresh(rec)) {
+      const meta = keyMetaMap.get(key) || parseCardImageUrl(img.dataset.mtgchOrigSrc || getRawImgSrc(img));
+      if (meta) enqueueLookup(meta, true);
+      return;
+    }
+
+    const side = img.dataset.mtgchSide || 'front';
+    const effectiveSide = side === 'back' || rec.defaultSide === 'back' ? 'back' : 'front';
+    const faceText = effectiveSide === 'back' ? rec.face1Text || rec.face0Text : rec.face0Text;
+    if (!faceText) {
+      restoreCardDetailDialog(dialog, oracleEl);
+      return;
+    }
+
+    const sig = `${key}:${effectiveSide}`;
+    const sib = oracleEl.nextElementSibling;
+    const hasActiveOverlay = sib && sib.classList && sib.classList.contains('mtgch-zh-oracle') && sib.style.display !== 'none';
+    if (dialog.dataset.mtgchDetailSig === sig && hasActiveOverlay) return;
+
+    // Restore any previous face's translated title/typeLine before applying new face
+    const prevSaved = detailTextNodesMap.get(dialog);
+    if (prevSaved) {
+      for (const [tn, st] of prevSaved.entries()) {
+        if (tn.isConnected && tn.nodeValue === st.applied) tn.nodeValue = st.orig;
+      }
+      prevSaved.clear();
+    }
+
+    // 1. Replace oracle text via React-safe sibling overlay (never mutates React's children inside oracleEl!)
+    if (faceText.oracleHtml) {
+      let zhBox =
+        oracleEl.nextElementSibling && oracleEl.nextElementSibling.classList.contains('mtgch-zh-oracle')
+          ? oracleEl.nextElementSibling
+          : null;
+      if (!zhBox) {
+        zhBox = document.createElement('div');
+        zhBox.className = 'mtgch-zh-oracle';
+        zhBox.setAttribute('translate', 'no');
+        zhBox.style.cssText = 'font-size:inherit;color:inherit;white-space:normal;';
+        oracleEl.insertAdjacentElement('afterend', zhBox);
+      }
+      zhBox.replaceChildren(buildOracleFragmentFromMtgchHtml(faceText.oracleHtml));
+      zhBox.style.display = '';
+      oracleEl.style.display = 'none';
+      oracleEl.dataset.mtgchOrigHidden = '1';
+    } else if (oracleEl.dataset.mtgchOrigHidden === '1') {
+      oracleEl.style.display = '';
+      delete oracleEl.dataset.mtgchOrigHidden;
+      if (sib && sib.classList && sib.classList.contains('mtgch-zh-oracle')) sib.style.display = 'none';
+    }
+
+    // 2. Translate card title & type line inside dialog in-place (React-safe Text.nodeValue)
+    const targetNameEn = (faceText.nameEn || '').toLowerCase();
+    const targetTypeEn = normalizeTypeLineForCompare(faceText.typeLineEn);
+    if (faceText.name || faceText.typeLine) {
+      let saved = detailTextNodesMap.get(dialog);
+      if (!saved) {
+        saved = new Map();
+        detailTextNodesMap.set(dialog, saved);
+      }
+      const walker = document.createTreeWalker(dialog, NodeFilter.SHOW_TEXT);
+      let tn;
+      while ((tn = walker.nextNode())) {
+        const parent = tn.parentElement;
+        if (!parent) continue;
+        if (parent.closest('[data-testid="card-detail-oracle"], .mtgch-zh-oracle, [data-testid="card-detail-mana"]')) {
+          continue;
+        }
+        const raw = tn.nodeValue || '';
+        const trimmed = raw.trim();
+        if (!trimmed) continue;
+
+        let replacement = null;
+        if (faceText.name && targetNameEn && trimmed.toLowerCase() === targetNameEn) {
+          replacement = faceText.name;
+        } else if (faceText.typeLine && targetTypeEn && normalizeTypeLineForCompare(trimmed) === targetTypeEn) {
+          replacement = faceText.typeLine;
+        }
+
+        if (replacement && replacement !== trimmed) {
+          const leading = raw.slice(0, raw.indexOf(trimmed));
+          const trailing = raw.slice(raw.indexOf(trimmed) + trimmed.length);
+          const nextVal = leading + replacement + trailing;
+          saved.set(tn, { orig: raw, applied: nextVal });
+          tn.nodeValue = nextVal;
+        }
+      }
+    }
+
+    dialog.dataset.mtgchDetailSig = sig;
+  }
+
+  function scanAllCardDetailDialogs() {
+    if (!document.body) return;
+    const oracles = document.querySelectorAll('[data-testid="card-detail-oracle"]');
+    for (const el of oracles) {
+      translateCardDetailDialog(el);
+    }
+  }
+
   function translateUiSubtree(root) {
     if (!root) return;
     if (root.nodeType === Node.TEXT_NODE) {
@@ -3067,6 +3351,7 @@
         processElementAttrs(node);
       }
     }
+    scanAllCardDetailDialogs();
   }
 
   const pendingUiRoots = new Set();
@@ -3169,6 +3454,7 @@
           if (!isAltPeeking) {
             isAltPeeking = true;
             reapplyAllTrackedImages();
+            scanAllCardDetailDialogs();
             updateUIStats();
           }
         }
@@ -3180,6 +3466,7 @@
       if (!isAltPeeking) return;
       isAltPeeking = false;
       reapplyAllTrackedImages();
+      scanAllCardDetailDialogs();
       updateUIStats();
     };
 
@@ -3217,8 +3504,9 @@
   function createFloatingUI() {
     const host = document.createElement('div');
     host.id = 'endstep-mtgch-ui-host';
+    // Sit cleanly above Endstep's bottom-right Hold Priority button
     host.style.cssText =
-      'position:fixed;right:14px;bottom:14px;z-index:2147483640;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;';
+      'position:fixed;right:14px;bottom:58px;z-index:2147483640;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;';
     document.body.appendChild(host);
 
     const shadow = host.attachShadow({ mode: 'open' });
