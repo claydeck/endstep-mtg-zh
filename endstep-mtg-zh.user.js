@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         Endstep MTG 中文卡图替换 (MTGCH)
+// @name         Endstep MTG 中文卡图与界面汉化 (MTGCH)
 // @namespace    https://github.com/claydeck/endstep-mtg-zh
-// @version      1.0.0
-// @description  通过 MTGCH (大学院废墟) v2 批量 API 将 endstep.cc 上的万智牌卡图替换为简体中文，使用 GM_xmlhttpRequest Blob 绕过站点严格 CSP 并前置拦截 Scryfall 重定向（解决中国大陆直连加载不出卡图的问题）。
+// @version      1.1.0
+// @description  将 endstep.cc 全面汉化为简体中文（含大厅、牌组构筑、限制赛、全部设置项与牌桌对战提示），并通过 MTGCH (大学院废墟) v2 批量 API 替换中文卡图、Blob 绕过 CSP 与大陆直连镜像加速。
 // @author       claydeck
 // @license      MIT
 // @homepageURL  https://github.com/claydeck/endstep-mtg-zh
@@ -53,6 +53,7 @@
 
   const DEFAULT_SETTINGS = {
     enabled: true,
+    translateUI: true,
     allowFallback: true,
     mirrorFallback: true, // Intercept /api/cards/image & cards.scryfall.io, fallback to images.mtgch.com/sf/
     quality: 'auto', // 'auto' | 'large'
@@ -1632,21 +1633,1491 @@
   }
 
   // =========================================================================
-  // 9. DOM MutationObserver, Safety Sweep, SPA Route Hooks & Alt-Peek
+  // 9. Simplified Chinese UI Localization Engine (React-safe in-place Text)
+  // =========================================================================
+  const UI_EXCLUDE_SELECTOR = [
+    '#endstep-mtgch-ui-host',
+    '[translate="no"]',
+    '[contenteditable="true"]',
+    'code',
+    'pre',
+    'textarea',
+    'script',
+    'style',
+    'noscript',
+    'svg',
+    '[data-testid="chat-input"]',
+    '[data-testid="card-detail-mana"]',
+    '[data-testid="card-detail-oracle"]',
+    '.es-pname',
+    '.es-play-host',
+    '.es-hs-who',
+    '.es-lb-who',
+    '.wr-player-nameplate',
+    '.es-tbl-name',
+    '.es-tbl-who',
+    '.es-play-tname',
+    '.es-lib-name',
+    '.es-tbl-deck-n',
+    '.es-ed-name',
+    '.es-hs-c-deck',
+    '.es-mg-dn',
+    '.es-mg-dnl',
+    '.es-dl-name',
+    '.es-dl-namebtn',
+    '.es-dl-type',
+    '.es-dl-cost',
+    '.gl-card-name',
+    '.ability-body',
+    '[data-testid="chat-messages"] .body-serif',
+    '.es-tbl-chat .body-serif',
+    '[data-testid="table-talk"] .body-serif',
+  ].join(',');
+
+  const UI_EXACT_ENTRIES = [
+    // --- Global Nav, Auth, Account, Social, Report, Footer ---
+    ['Endstep home', 'Endstep 主页'],
+    ['Play', '对战'],
+    ['Limited', '限制赛'],
+    ['Decks', '套牌'],
+    ['Tournaments', '赛事'],
+    ['Metagame', '环境统计'],
+    ['Leaderboard', '排行榜'],
+    ['History', '对局记录'],
+    ['Social', '社交'],
+    ['Support', '赞助支持'],
+    ['Support Endstep', '支持 Endstep'],
+    ['Skip to main content', '跳转到正文'],
+    ['Profile', '个人主页'],
+    ['Settings', '设置'],
+    ['Dev log', '开发日志'],
+    ['Report a problem', '反馈问题'],
+    ['Sound', '音效'],
+    ['Sound on.', '音效已开启。'],
+    ['Sound off. Levels are in Settings.', '音效已关闭，可在“设置”中调整音量。'],
+    ['Sign out', '退出登录'],
+    ['What is Endstep?', '什么是 Endstep？'],
+    [
+      'Draft a cube, build a deck, play a pod. A full rules engine runs every match, and there is nothing to install.',
+      '轮抽 Cube、构筑套牌、多人对战。内置完整万智牌规则引擎，无需安装任何客户端。',
+    ],
+    ['Sign in', '登录'],
+    ['Create an account', '注册账号'],
+    ['Create account', '创建账号'],
+    ['Play as a guest', '以游客身份游玩'],
+    ['Continue with Discord', '使用 Discord 登录'],
+    ['Sign in with Discord', '使用 Discord 登录'],
+    ['Username', '用户名'],
+    ['Password', '密码'],
+    ['Show password', '显示密码'],
+    ['Hide password', '隐藏密码'],
+    ['Forgot your password?', '忘记密码？'],
+    [
+      'Sign in with your username. Email addresses cannot be used to sign in, and Endstep does not send password reset emails.',
+      '请使用用户名登录。不支持邮箱登录，Endstep 也不会发送密码重置邮件。',
+    ],
+    ['Have an account?', '已有账号？'],
+    ['New here?', '还没有账号？'],
+    ['By continuing, you agree to the', '继续即表示你同意'],
+    ['Terms of Service', '服务条款'],
+    ['Privacy Policy', '隐私政策'],
+    ['Security check', '安全验证'],
+    ['Validating session', '正在验证会话'],
+    ['Type your username.', '请输入用户名。'],
+    ['A username is 3 to 32 characters.', '用户名需为 3 至 32 个字符。'],
+    ['A username is at most 64 characters.', '用户名最多 64 个字符。'],
+    ['The password needs 8 or more characters.', '密码至少需要 8 个字符。'],
+    ['Type your password.', '请输入密码。'],
+    ['Registration failed.', '注册失败。'],
+    ['Login failed.', '登录失败。'],
+    ['Could not start a guest session.', '无法启动游客会话。'],
+    ['Account banned', '账号已封禁'],
+    ['This account is banned permanently.', '此账号已被永久封禁。'],
+    ['A warning from Endstep Moderation', '来自 Endstep 管理员的警告'],
+    ['I understand', '我已了解'],
+    ['Chats and friends', '聊天与好友'],
+    ['Conversations and friends', '会话与好友'],
+    ['Friends', '好友'],
+    ['Friend requests', '好友请求'],
+    ['Add friend', '添加好友'],
+    ['Find friends', '查找好友'],
+    ['Add by username', '按用户名添加'],
+    ['Send request', '发送请求'],
+    ['Your friend link', '你的好友邀请链接'],
+    ['Copy', '复制'],
+    ['Copy invite link', '复制邀请链接'],
+    ['Link copied', '链接已复制'],
+    ['Online now', '当前在线'],
+    ['Played recently', '最近同局'],
+    ['Waiting for them', '等待对方通过'],
+    ['Offline', '离线'],
+    ['Online', '在线'],
+    ['At a table', '在房间中'],
+    ['In the queue', '正在匹配'],
+    ['Yesterday', '昨天'],
+    ['Today', '今天'],
+    ['Tomorrow', '明天'],
+    ['Sent', '已发送'],
+    ['Accept', '接受'],
+    ['Decline', '拒绝'],
+    ['Decline and block', '拒绝并屏蔽'],
+    ['Accept friend request', '接受好友请求'],
+    ['Remove from my list', '移出列表'],
+    ['Open chat', '打开聊天'],
+    ['Delete conversation', '删除会话'],
+    ['No friends yet.', '暂无好友。'],
+    ['No friends or messages yet.', '暂无好友或消息。'],
+    ['No one else is online right now.', '目前没有其他玩家在线。'],
+    ['No friends online.', '暂无好友在线。'],
+    ['Wants to be friends', '请求添加你为好友'],
+    ['Your recent reports', '你最近的反馈'],
+    ['Hide your recent reports', '隐藏最近的反馈'],
+    ['Back to Social', '返回社交'],
+    ['Report stalling', '举报恶意拖延时间'],
+    ['Kind', '类型'],
+    ['Bug', '故障/Bug'],
+    ['Suggestion', '功能建议'],
+    ['A player', '举报玩家'],
+    ['What happened?', '发生了什么问题？'],
+    ['What would you change?', '你希望改进什么？'],
+    ['Anything a moderator should know (optional)', '需要管理员了解的其他信息（可选）'],
+    ['Images', '图片'],
+    ['Add image', '添加图片'],
+    ['Paste one with Ctrl+V.', '可用 Ctrl+V 直接粘贴截图。'],
+    ['Diagnostics attached', '已附带诊断信息'],
+    ['Show', '显示'],
+    ['Hide', '隐藏'],
+    [
+      "The page, your browser and screen, the build, and the app's recent activity.",
+      '包含当前页面、浏览器与屏幕参数、构建版本及近期操作日志。',
+    ],
+    ['Send report', '提交反馈'],
+    ['Resume report', '继续填写反馈'],
+    ['Report sent. Thank you.', '反馈已提交，感谢支持！'],
+    ["Couldn't send. Your report is kept.", '发送失败，已保留你填写的内容。'],
+    ['Closed', '已关闭'],
+    ['In review', '审核中'],
+    ['Received', '已收到'],
+    ['Dismiss announcement', '关闭公告'],
+    ['Dismiss this announcement', '关闭此公告'],
+    ['Read more', '查看详情'],
+    ['Support on Patreon', '在 Patreon 支持'],
+    ['Your table is ready.', '你的对局已就绪。'],
+    ['Dismiss table notice', '关闭房间提醒'],
+    ['Endstep was updated', 'Endstep 已更新'],
+    [
+      'This tab is running an older version of the app. Reload to pick up the latest.',
+      '当前标签页正在运行旧版本，请刷新页面以获取最新版本。',
+    ],
+    ['Reload', '刷新'],
+    ['You appear to be offline', '你似乎已断开网络连接'],
+    ["Part of the app couldn't be loaded. Reconnect, then try again.", '部分资源加载失败，请恢复网络后重试。'],
+    ['Try again', '重试'],
+    ['Credits', '鸣谢'],
+    ['Privacy', '隐私'],
+    ['Terms', '条款'],
+    ['Endstep is unofficial Fan Content permitted under the', 'Endstep 是依据以下政策制作的官方非授权粉丝内容：'],
+    ['Wizards of the Coast Fan Content Policy', '威世智粉丝内容政策'],
+    ['Rules engine by', '规则引擎基于'],
+    ['every credit and licence', '全部鸣谢与开源许可'],
+
+    // --- Formats & Core Terms ---
+    ['Standard', '标准'],
+    ['Modern', '摩登'],
+    ['Pioneer', '先驱'],
+    ['Legacy', '薪传'],
+    ['Vintage', '特选'],
+    ['Pauper', '纯铁'],
+    ['Premodern', '前摩登'],
+    ['Commander', '指挥官'],
+    ['Duel Commander', '决斗指挥官'],
+    ['Constructed', '构筑'],
+    ['Variants', '特殊玩法'],
+    ['Draft', '轮抽'],
+    ['Sealed', '现开'],
+    ['Momir Basic', '莫米尔基础'],
+    ['Forgetful Fish', '健忘之鱼'],
+    ['Freeplay', '自由对战'],
+    ['All formats…', '全部赛制…'],
+    ['All formats', '全部赛制'],
+    ['Ranked', '排位'],
+    ['Casual', '休闲'],
+    ['Practice', '练习'],
+    ['Either', '不限'],
+    ['Any', '不限'],
+
+    // --- Play Lobby (/) ---
+    ['Find a match', '快速匹配'],
+    ['Open a table', '创建房间'],
+    ['Choose', '选择'],
+    ['Change', '更换'],
+    ['Pinned to Play. Press to unpin.', '已固定到对战页，点击取消固定。'],
+    ['On Play for good. Press to unpin.', '已常驻对战页，点击取消固定。'],
+    ['Keep on Play', '固定到对战页'],
+    ['No deck needed', '无需套牌'],
+    ['No formats pinned.', '未固定任何赛制。'],
+    ['Tick to queue a format now. Pin it to keep it on Play.', '勾选赛制即可加入匹配；点击图钉可常驻显示在对战页。'],
+    ['Done', '完成'],
+    ['Length', '赛制盘数'],
+    ['Quick', '快局'],
+    ['Long', '长局'],
+    ['Stakes', '对战性质'],
+    ['Opponents within', '对手分差范围'],
+    ['other', '自定义'],
+    ['Ranked only', '仅限排位'],
+    ['Ranked opponents stay anonymous until the game starts.', '排位对手在开局前将保持匿名。'],
+    ['Find match', '开始匹配'],
+    ['Play vs bot', '人机对战'],
+    ['Searching', '正在匹配'],
+    ['Leave queue', '取消匹配'],
+    ['Opponent found', '已找到对手'],
+    ['Take seat', '入座准备'],
+    ['Bring your own deck.', '使用自己的套牌对战。'],
+    ['vs Bot', '人机对战'],
+    ['Solo practice against the AI.', '单人与 AI 练习对战。'],
+    ['100-card singleton, 40 life.', '100 张单卡限制，40 点起始生命。'],
+    ['Open packs, pick, pass.', '开包、选牌、传包。'],
+    ['Build from six packs.', '用六包补充包现开构筑。'],
+    ['No deck, random creatures.', '无需牌表，随机生成生物。'],
+    ['Two duelists, one shared library.', '双人对决，共享同一副牌库。'],
+    ['Any cards, no deck rules.', '任意单卡，无构筑限制。'],
+    ['Have an invite code?', '有房间邀请码？'],
+    ['Join', '加入'],
+    ["What's happening now", '实时动态'],
+    ['Search players, formats, tables', '搜索玩家、赛制或房间'],
+    ['Search', '搜索'],
+    ['Friends first', '好友优先'],
+    ['Filling up', '即将满员'],
+    ['Most seats open', '空位最多'],
+    ['Most watched', '观战最多'],
+    ['Longest running', '耗时最长'],
+    ['Newest', '最新创建'],
+    ['Name', '名称'],
+    ['Hide bot games', '隐藏人机对局'],
+    ['Show all tables', '显示全部房间'],
+    ['Format', '赛制'],
+    ['Table', '房间'],
+    ['Seats', '座位'],
+    ['Full', '已满'],
+    ['No open tables.', '当前暂无公开房间。'],
+    ['No tables match.', '没有符合条件的房间。'],
+    ["Couldn't load the tables.", '房间列表加载失败。'],
+    ['Player', '玩家'],
+    ['Formats', '赛制'],
+    ['Waiting', '等待中'],
+    ['Anonymous', '匿名玩家'],
+    ['Queue for this', '匹配此赛制'],
+    ['Nobody in the queue.', '当前无人排队。'],
+    ['Nobody matches.', '没有符合条件的玩家。'],
+    ['Game', '对局'],
+    ['Watching', '观战人数'],
+    ['Running', '已进行'],
+    ['Closed to watchers', '不允许观战'],
+    ['Watch from a side', '选择视角观战'],
+    ['Show fewer', '收起'],
+    ['No games in progress.', '当前暂无进行中的对局。'],
+    ['No games match.', '没有符合条件的对局。'],
+    ['just now', '刚刚'],
+    ['vs AI', '对阵 AI'],
+    ['Yours', '我的'],
+    ['State', '状态'],
+    ['In progress', '进行中'],
+    ['Starting', '即将开始'],
+    ['Drafting now', '正在轮抽'],
+    ['Build your deck', '构筑套牌'],
+    ['Build', '去构筑'],
+    ['Rejoin', '重新加入'],
+    ['Return', '返回'],
+    ['Back', '返回'],
+    ['Nothing of yours is in progress.', '你目前没有进行中的对局。'],
+    ['Nothing of yours matches.', '没有符合条件的本人对局。'],
+    ['Your game', '你的对局'],
+    ['Back to game', '回到对局'],
+    ['Start another game', '开始新对局'],
+    ['Leave game', '离开对局'],
+    ['Your move', '轮到你操作'],
+    ['Go', '前往'],
+    ['Still in a game', '你仍在另一局对战中'],
+    ["You're still in another game. Concede it to start a new one?", '你还有未结束的对局，是否投降并开始新对局？'],
+    ['Conceding forfeits the whole match, not just the current game.', '投降将直接放弃整场比赛，而不仅是当前这一局。'],
+    ['Conceding forfeits the whole match and takes the rated loss.', '投降将放弃整场比赛并计为排位败场。'],
+    ['Back to my game', '回到我的对局'],
+    ['Back to my games', '回到我的对局'],
+    ['Concede and continue', '投降并继续'],
+
+    // --- Table Lobby (/lobby/<id>) ---
+    ['Tables', '房间列表'],
+    ['More for this table', '房间更多操作'],
+    ['Rename table', '重命名房间'],
+    ['Close table', '关闭房间'],
+    ['Leave seat', '离开座位'],
+    ['Back to tables', '返回房间列表'],
+    ['Your table stays open', '你的房间将保持开启'],
+    ['You keep your seat', '你将保留当前座位'],
+    ['Loading the table…', '正在加载房间…'],
+    ['Host', '房主'],
+    ['Ready', '已准备'],
+    ['Not ready', '未准备'],
+    ['Open seat', '空位'],
+    ['Unrated', '未定级'],
+    ["You're in", '你已入座'],
+    ['Waiting for an opponent', '等待对手加入'],
+    ["Everyone's ready", '全员已准备就绪'],
+    ['Your deck', '你的套牌'],
+    ['Choose your deck', '选择你的套牌'],
+    ['Choose your deck.', '请选择你的套牌。'],
+    ['Submit Deck', '提交套牌'],
+    ['Build a new deck', '新建套牌'],
+    ['Loose decks', '未分组套牌'],
+    ['No deck: the engine deals one', '无需套牌：系统自动分配'],
+    ['Fix it in the editor', '前往编辑器修改'],
+    ['Add a bot', '添加人机'],
+    ['Remove the bot', '移除人机'],
+    ['Difficulty', '难度'],
+    ['Default', '默认'],
+    ['Balanced', '均衡'],
+    ['Balanced play', '攻守均衡'],
+    ['Cautious', '保守'],
+    ['Prefers defence and card advantage', '偏重防守与手牌优势'],
+    ['Reckless', '激进'],
+    ['Unpredictable', '出牌激进难测'],
+    ['Experimental', '实验性'],
+    ['Mirrors your deck · choose another', '镜像你的套牌 · 点击更换'],
+    ['Auto-pilot, mirrors your deck', '自动托管，镜像使用你的套牌'],
+    ["Choose the AI's deck", '选择 AI 使用的套牌'],
+    ['The bot plays it', '由 AI 操控该套牌'],
+    ['Begin', '开始'],
+    ['Begin the duel', '开始对决'],
+    ['Begin the draft', '开始轮抽'],
+    ['Begin sealed', '开始现开'],
+    ['Begin the pod', '开始多人桌'],
+    ['Only the host begins', '仅房主可开始游戏'],
+    ['Choose a legal deck', '请选择合规套牌'],
+    ['Variant', '模式变体'],
+    ['Booster', '常规补充包'],
+    ['Winston', '温斯顿轮抽'],
+    ["Rich Man's", '富豪轮抽'],
+    ['Match', '赛制'],
+    ['Players', '人数'],
+    ['Clock', '对局计时'],
+    ['No clock', '无计时'],
+    ['Pick timer', '选牌限时'],
+    ['No timer', '无限时'],
+    ['Spectators', '观战'],
+    ['Off', '关'],
+    ['On', '开'],
+    ['Rewind', '悔棋/回溯'],
+    ['Cheats', '作弊/调试工具'],
+    ['House rules', '自定义房规'],
+    ['Starting life', '起始生命'],
+    ['Commander damage', '指挥官伤害'],
+    ['Free mulligans', '免费调度次数'],
+    ['Who can find this table', '房间可见性'],
+    ['Private', '私密'],
+    ['Only people with the invite link', '仅持有邀请链接的人可见'],
+    ['Your friends see it in the tables list', '好友可在房间列表中看到'],
+    ['Public', '公开'],
+    ['Everyone sees it in the tables list', '所有玩家均可在房间列表看到'],
+    ['Packs from', '补充包来源'],
+    ['Official set', '官方系列'],
+    ['Random set', '随机系列'],
+    ['Chaos', '混沌轮抽'],
+    ['Your cubes', '你的 Cube'],
+    ['Cards per pack', '每包张数'],
+    ['Cards per pick', '每抓张数'],
+    ['Original booster size', '原始补充包大小'],
+    ['Pick undo', '允许撤销选牌'],
+    ['Tournament after', '轮抽后自动建赛'],
+    ['Deck building', '组牌阶段'],
+    ['Reset draft settings', '重置轮抽设置'],
+    ['Table talk', '房间聊天'],
+    ['Message the table', '在房间发送消息'],
+    ['No table talk yet.', '暂无房间聊天消息。'],
+    ['Say hello', '打个招呼吧'],
+    ['Send', '发送'],
+    ['Close this table?', '确定关闭此房间？'],
+    ['The other players go back to the tables list.', '其他玩家将被移回房间列表。'],
+
+    // --- Decks & Editor (/decks, /decks/<id>) ---
+    ['New folder', '新建文件夹'],
+    ['Import', '导入'],
+    ['New deck', '新建套牌'],
+    ['New cube', '新建 Cube'],
+    ['Search decks or a card in them', '搜索套牌名或其中包含的单卡'],
+    ['Search cubes or a card in them', '搜索 Cube 名称或其中包含的单卡'],
+    ['View and sort', '视图与排序'],
+    ['In folders', '按文件夹分组'],
+    ['One list', '平铺列表'],
+    ['Last edited', '最近编辑'],
+    ['Your order', '自定义顺序'],
+    ['Most cards', '按卡牌数量'],
+    ['Sort', '排序'],
+    ['Open all folders', '展开全部文件夹'],
+    ['Close all folders', '收起全部文件夹'],
+    ['Deck', '套牌'],
+    ['Cube', '轮抽池 (Cube)'],
+    ['Cards', '张数'],
+    ['Edited', '编辑时间'],
+    ['No format', '未设赛制'],
+    ['From Cube Cobra', '来自 Cube Cobra'],
+    ['Open', '打开'],
+    ['Rename', '重命名'],
+    ['Duplicate', '复制副本'],
+    ['Export', '导出'],
+    ['Change cover', '更换封面'],
+    ['Set format', '设置赛制'],
+    ['Clear the format tag', '清除赛制标签'],
+    ['Show the issues', '查看不合规项'],
+    ['Move up', '上移'],
+    ['Move down', '下移'],
+    ['Delete', '删除'],
+    ['Delete cube', '删除 Cube'],
+    ['Delete folder', '删除文件夹'],
+    ['New folder inside', '新建子文件夹'],
+    ['Reading your decks…', '正在读取你的套牌…'],
+    ['No decks yet.', '暂无套牌。'],
+    ['No cubes yet.', '暂无 Cube。'],
+    ['A list, or a Moxfield, Archidekt, MTGGoldfish or TappedOut link', '粘贴牌表文本，或 Moxfield / Archidekt / MTGGoldfish / TappedOut 链接'],
+    ['A list', '粘贴牌表'],
+    ['A link', '从链接导入'],
+    ['Import from Cube Cobra', '从 Cube Cobra 导入'],
+    ['Paste a list', '粘贴牌表'],
+    ['Import from a link', '从链接导入'],
+    ['Saved', '已保存'],
+    ['Not saved', '未保存'],
+    ['Change cover art', '更换封面插画'],
+    ['Deck name', '套牌名称'],
+    ['Cube name', 'Cube 名称'],
+    ['Find a format', '搜索赛制'],
+    ['Legal', '合规'],
+    ['What is not legal', '查看不合规原因'],
+    ['Fix it', '自动修复'],
+    ['Replace it', '替换'],
+    ['Remove it', '移除'],
+    ['Not implemented yet', '规则引擎暂未实现'],
+    ['Legality could not be checked.', '无法检查赛制合法性。'],
+    ['Undo', '撤销'],
+    ['Dismiss', '关闭'],
+    ['Add a card by name', '按英文牌名添加单卡'],
+    ['Add a card, e.g. 4 Lightning Bolt', '添加单卡，例如 4 Lightning Bolt'],
+    ['Add', '添加'],
+    ['Add to', '添加到'],
+    ['Main', '主牌'],
+    ['Sideboard', '备牌'],
+    ['Side', '备牌'],
+    ['Layout', '布局'],
+    ['Stacks', '堆叠分栏'],
+    ['Gallery', '画廊网格'],
+    ['List', '文本列表'],
+    ['Group', '分组'],
+    ['Group by', '分组方式'],
+    ['Mana value', '法术力值'],
+    ['Type', '类别'],
+    ['Colour', '颜色'],
+    ['Rarity', '稀有度'],
+    ['Nothing', '不分组'],
+    ['Compact stacks', '紧凑堆叠'],
+    ['Copies', '同名卡显示'],
+    ['One card with a count', '合并并显示张数'],
+    ['Every copy', '逐张展开显示'],
+    ['Gallery order', '画廊排序'],
+    ['Card size', '卡图大小'],
+    ['Card size applies to Stacks and Gallery', '卡图大小仅对“堆叠分栏”和“画廊网格”生效'],
+    ['Import / Export', '导入 / 导出'],
+    ['Import and export', '导入与导出'],
+    ['Paste from the clipboard', '从剪贴板粘贴'],
+    ['Edit as text', '以纯文本编辑'],
+    ['Copy the list, or download it', '复制或下载牌表'],
+    ["The deck's shape", '牌组构成'],
+    ['Command zone', '统帅区'],
+    ['Throne empty', '尚未指定指挥官'],
+    ['Throne awaits a name', '等待指定指挥官'],
+    ['Add to command zone', '加入统帅区'],
+    ['Companion', '行侣'],
+    ['Find a card in this list', '在牌表中搜索单卡'],
+    ['Lands', '地'],
+    ['Mana value 5 or more', '法术力值 5+'],
+    ['Creatures', '生物'],
+    ['Planeswalkers', '鹏洛客'],
+    ['Instants', '瞬间'],
+    ['Sorceries', '法术'],
+    ['Artifacts', '神器'],
+    ['Enchantments', '结界'],
+    ['Battles', '战役'],
+    ['Other', '其他'],
+    ['Other cards', '其他牌'],
+    ['Unresolved', '未识别'],
+    ['Cards that could not be resolved', '无法识别的卡牌'],
+    ['Create custom stack', '新建自定义分栏'],
+    ['Custom stack', '自定义分栏'],
+    ['Custom sideboard stack', '自定义备牌分栏'],
+    ['Stack name', '分栏名称'],
+    ['One fewer', '减少 1 张'],
+    ['One more', '增加 1 张'],
+    ['Change printing', '更换印刷版本'],
+    ['Make commander', '设为指挥官'],
+    ['Make companion', '设为行侣'],
+    ['Not companion', '取消行侣'],
+    ['Not the companion', '取消行侣'],
+    ['Use as cover art', '设为封面插画'],
+    ['Cover art', '封面插画'],
+    ['Prefer printing', '设为偏好版本'],
+    ['Use this printing in new decks', '新建套牌时默认使用此印刷版本'],
+    ['Stop preferring a printing', '取消偏好版本'],
+    ['No preference', '无偏好'],
+    ['Remove from the cube', '从 Cube 移除'],
+    ['Filter by set name or code', '按系列名称或代码筛选'],
+    ['Filter by set', '按系列筛选'],
+    ['Use default art', '使用默认插画'],
+    ['No other printings of this card.', '该牌没有其他印刷版本。'],
+    ['Load more printings', '加载更多印刷版本'],
+    ['Previous card', '上一张'],
+    ['Next card', '下一张'],
+    ['Apply', '应用'],
+    ['Automatic', '自动'],
+    ['Current', '当前'],
+    ['Copy or download it as a card list.', '复制或下载为牌表文本。'],
+    ['Plain text', '纯文本'],
+    ['MTG Arena format: Deck / Sideboard headers and (SET) collector printings.', 'MTG Arena 格式：带 Deck / Sideboard 分区与系列编号。'],
+    [
+      'Magic Online text: names only, sideboard after a blank line. Carries no printings, and re-importing it into Endstep folds the sideboard into the maindeck.',
+      'MTGO 格式：仅含牌名，空行后为备牌（不含版本信息，重新导入 Endstep 会将备牌并入主牌）。',
+    ],
+    ['The list', '牌表内容'],
+    ['Download', '下载'],
+
+    // --- Limited, Metagame, Tournaments, Leaderboard, History ---
+    ['Ranked runs and open tables for draft and sealed.', '排位轮抽/现开赛季与公开限制赛房间。'],
+    ['Limited rating', '限制赛积分'],
+    ['None yet', '暂无'],
+    ['Your first finished run sets it.', '完成首轮限制赛后将获得初始积分。'],
+    ['Ranked is closed right now', '排位赛当前未开放'],
+    ['Ranked is in testing', '排位赛正在测试中'],
+    ["Ranked isn't open to you yet", '排位赛暂未向你的账号开放'],
+    ['Open settings', '打开设置'],
+    ['Open tables', '公开房间'],
+    ['New table', '新建房间'],
+    ['No limited tables open', '暂无公开限制赛房间'],
+    ['No ranked cube or set is open right now', '当前暂无开放的排位 Cube 或系列'],
+    ['See open tables', '查看公开房间'],
+    ['Recent runs', '近期战绩'],
+    ['Run', '轮次'],
+    ['Mode', '模式'],
+    ['Record', '战绩'],
+    ['Rating', '积分'],
+    ['Leave run', '放弃本轮'],
+    ['Leave this run?', '确定放弃本轮限制赛？'],
+    ['Keep playing', '继续游玩'],
+    ['Join the draft', '加入轮抽'],
+    ['Start sealed', '开始现开'],
+    ['Looking for an opponent', '正在寻找对手'],
+    ['Stop looking', '停止匹配'],
+    ['How a run works', '赛制规则说明'],
+    ['What happens next', '后续步骤'],
+    ['Your matches', '你的对局'],
+    ['Your sealed pool', '你的现开牌池'],
+    ['Your pool', '你的牌池'],
+    ['Edit deck', '编辑套牌'],
+    ['See your pool', '查看牌池'],
+    ['See the cards', '查看卡牌'],
+    ['Won', '胜'],
+    ['Lost', '负'],
+    ['Draw', '平'],
+    ['Did not count', '不计分'],
+    ['Formats, most played first', '按热门程度排列各赛制'],
+    ['The last 30 days', '近 30 天'],
+    ['Last 30 days', '近 30 天'],
+    ['Rated', '排位'],
+    ['Rating Any', '积分：不限'],
+    ['Matches Any', '场次：不限'],
+    ['About these numbers', '数据说明'],
+    ['Meta share', '环境占比'],
+    ['Search decks or cards', '搜索套牌或单卡'],
+    ['Sort decks by', '排序依据'],
+    ['Win rate', '胜率'],
+    ['Share change', '占比变化'],
+    ['Highest first', '从高到低'],
+    ['Lowest first', '从低到高'],
+    ['A to Z', 'A 到 Z'],
+    ['Z to A', 'Z 到 A'],
+    ['Show decks as', '展示方式'],
+    ['Graph', '趋势图'],
+    ['Tiles', '卡片视图'],
+    ['Meta', '占比'],
+    ['Meta share over time', '环境占比变化趋势'],
+    ['Decks on the graph', '图表中的套牌'],
+    ['Add a deck', '添加套牌'],
+    ['Add a deck to the graph', '向图表添加套牌'],
+    ['Find a deck', '查找套牌'],
+    ['Open deck page', '打开套牌详情页'],
+    ['Remove from graph', '从图表移除'],
+    ['Back to the metagame formats', '返回赛制环境列表'],
+    ['Numbers', '核心数据'],
+    ['Sample list', '示例牌表'],
+    ['Matchups', '对局胜率'],
+    ['Who plays it', '常用玩家'],
+    ['Copy main deck', '复制主牌'],
+    ['Copy decklist', '复制完整牌表'],
+    ['Copy captured cards', '复制已记录卡牌'],
+    ['Opening hand', '起手数据'],
+    ['Mulligan rate', '调度率'],
+    ['Average game length', '平均回合/时长'],
+    ['Game 1 toss', '首局猜先'],
+    ['Play and draw', '先后手胜率'],
+    ['Won the toss', '赢下猜先'],
+    ['Lost the toss', '输掉猜先'],
+    ['On the play', '先手'],
+    ['On the draw', '后手'],
+    ['You are on the draw', '你是后手'],
+    ['Archetype', '套牌思路'],
+    ['Match win rate', '大场胜率'],
+    ['Matches', '场次'],
+    ['In lists', '采用率'],
+    ['With vs without', '带与不带对比'],
+    ['Card type', '卡牌类别'],
+    ['All types', '全部类别'],
+    ['Search played cards', '搜索使用过的单卡'],
+    ['Search archetypes', '搜索套牌思路'],
+    ['Chart', '图表'],
+    ['Bar width', '柱宽'],
+    ['Narrower', '较窄'],
+    ['Auto', '自动'],
+    ['Wider', '较宽'],
+    ['Create a tournament', '创建赛事'],
+    ['Your events', '我的赛事'],
+    ['Open for sign-ups', '报名中'],
+    ['Finished', '已结束'],
+    ['Find a finished event', '查找已结束的赛事'],
+    ['Whose events', '赛事归属'],
+    ['All', '全部'],
+    ['Mine', '仅我的'],
+    ['Any time', '不限时间'],
+    ['This month', '本月'],
+    ['Order', '排序'],
+    ['Starting soonest', '即将开始优先'],
+    ['Most players', '参与人数最多'],
+    ['Swiss rounds by turnout', '按人数自动决定瑞士轮数'],
+    ['Single elimination', '单淘汰制'],
+    ['No cap', '不限人数'],
+    ['Paused', '已暂停'],
+    ['Not open yet', '尚未开放'],
+    ['Start not set', '开赛时间未定'],
+    ['Cancelled', '已取消'],
+    ['Winner', '冠军'],
+    ['Your result', '你的成绩'],
+    ['Join the waitlist', '加入候补'],
+    ['Enter code', '输入邀请码'],
+    ['Go to your match', '前往你的对局'],
+    ['Organizer', '主办方'],
+    ['Co-organizer', '协办方'],
+    ['Judge', '裁判'],
+    ['Reading the tournament list…', '正在加载赛事列表…'],
+    ['No tournaments yet.', '暂无赛事。'],
+    ['Ranked ladders', '排位天梯'],
+    ['How ranking works', '排位机制说明'],
+    ['Ladders', '天梯列表'],
+    ['Find a player or a rank', '搜索玩家或名次'],
+    ['Go to rank', '跳转到名次'],
+    ['Season', '赛季'],
+    ['Jump to me', '定位到我'],
+    ['Your standing', '你的排名'],
+    ['Not rated yet', '尚未定级'],
+    ['Provisional', '定级中'],
+    ['Ranked score', '排位分'],
+    ['The top three', '前三甲'],
+    ['On the podium', '领奖台'],
+    ['Top 5', '前 5 名'],
+    ['Top 10', '前 10 名'],
+    ['Rank', '排名'],
+    ['Last 8', '近 8 场'],
+    ['Previous', '上一页'],
+    ['Next', '下一页'],
+    ['First page', '首页'],
+    ['Last page', '末页'],
+    ['Play ranked', '开始排位'],
+    ['All matches', '全部对局'],
+    ['With replay', '含录像'],
+    ['Unfinished', '未完成'],
+    ['Casual / no banlist', '休闲 / 无禁牌表'],
+    ['Watch', '观看录像'],
+    ['Download replay', '下载录像'],
+    ['Delete replay', '删除录像'],
+    ['Show more', '显示更多'],
+    ['Open a replay file', '打开本地录像文件'],
+    ['Drop an .esreplay file here, or', '将 .esreplay 录像文件拖放到此处，或'],
+    ['Choose a file', '选择文件'],
+    ['It opens in your browser and is never uploaded.', '录像仅在本地浏览器打开，不会上传到服务器。'],
+    ['No matches yet. Your results appear here once the first one ends.', '暂无对局记录，完成首场比赛后将显示在此处。'],
+    ['No replays yet. Your next game is recorded here.', '暂无录像，下一局对战将自动记录在此。'],
+    ['Find a game', '去匹配一局'],
+
+    // --- Settings (/settings — all 6 tabs) ---
+    ['Try on a table', '开桌试玩'],
+    ['Account', '账号'],
+    ['Visuals', '画面与视觉'],
+    ['Controls', '快捷键'],
+    ['Gameplay', '对局规则'],
+    ['This device', '当前设备'],
+    ['3 to 32 characters', '3 至 32 个字符'],
+    ['Choose a picture', '选择头像'],
+    ['Change picture', '更换头像'],
+    ['More for your picture', '头像更多操作'],
+    ['Adjust framing', '调整裁剪'],
+    ['Remove picture', '移除头像'],
+    ['Upload a picture', '上传头像'],
+    ['PNG, JPEG or WebP.', '支持 PNG、JPEG 或 WebP 格式。'],
+    ['Save picture', '保存头像'],
+    ['Zoom', '缩放'],
+    ['Signing in', '登录方式'],
+    ['Not set.', '未设置。'],
+    ['Set a password', '设置密码'],
+    ['Change password', '修改密码'],
+    ['Current password', '当前密码'],
+    ['New password', '新密码'],
+    ['New password again', '再次输入新密码'],
+    ['Set password', '设置密码'],
+    ['Changing it signs out your other devices.', '修改密码后将退出其他设备的登录状态。'],
+    ['Not linked. Link it to sign in with Discord.', '未绑定。绑定后可使用 Discord 登录。'],
+    ['Link Discord', '绑定 Discord'],
+    ['Unlink', '解除绑定'],
+    ['Not linked. Link it to wear your supporter mark.', '未绑定。绑定后可展示赞助者标识。'],
+    ['Link Patreon', '绑定 Patreon'],
+    ['Check pledge', '刷新赞助状态'],
+    ['Open Patreon', '打开 Patreon'],
+    ['Blocked players', '已屏蔽玩家'],
+    ["You haven't blocked anyone.", '你尚未屏蔽任何玩家。'],
+    ['Unblock', '取消屏蔽'],
+    ['Privacy and terms', '隐私与条款'],
+    ['What Endstep keeps about you, and for how long.', '了解 Endstep 保存的数据内容与期限。'],
+    ['Read', '阅读'],
+    ['The rules for using Endstep.', '使用 Endstep 需遵守的规则。'],
+    ['A copy of your data', '导出个人数据副本'],
+    ['Ask through Report a problem.', '请通过“反馈问题”提交申请。'],
+    ['Ask…', '申请…'],
+    ['Delete account', '注销账号'],
+    ['Delete your account', '注销你的账号'],
+    ['Removes your account for good. Other players keep their match history with you.', '永久删除你的账号。其他玩家仍会保留与你的历史对局记录。'],
+    ['More for deleting your account', '注销账号选项'],
+    ['Delete your account?', '确定要永久注销账号？'],
+    ["This can't be undone.", '此操作不可撤销。'],
+    ['Keep my account', '保留账号'],
+    ['Restore defaults', '恢复默认'],
+    ['All sound', '总音效'],
+    ['Background music', '背景音乐'],
+    ['Off keeps your own music playing on a phone.', '关闭后在手机上不会打断你自己的音乐播放。'],
+    ['Levels', '音量调节'],
+    ['Everything', '主音量'],
+    ['Scales every level below.', '按比例控制下方所有音量。'],
+    ['Interface', '界面音效'],
+    ['Clicks and menus.', '按钮点击与菜单提示音。'],
+    ['Casts, combat, triggers.', '施放咒语、战斗与触发音效。'],
+    ['Music', '音乐'],
+    ['Tables, drafts, deck building.', '房间、轮抽与构筑界面背景音乐。'],
+    ['On an iPhone or iPad, silent mode silences Endstep too.', '在 iPhone 或 iPad 上，静音模式也会同时静音 Endstep。'],
+    ['Animation speed', '动画速度'],
+    ['How quickly effects play in a game.', '控制对局中动画特效的播放速度。'],
+    ['Reset', '重置'],
+    ['Slower', '较慢'],
+    ['Faster', '较快'],
+    ['Effects', '视觉特效'],
+    ['Glows, trails and impacts in a game.', '对局中的发光、轨迹与打击特效。'],
+    ['Subtle', '精简'],
+    ['Decision text', '操作提示字号'],
+    ['The size of the words in the Decision Surface and the menus at a card.', '控制决策操作栏与卡牌菜单中的文字大小。'],
+    ['Large', '大'],
+    ['Larger', '特大'],
+    ['Phase strip', '阶段条样式'],
+    ['What each step of the horizontal phase tracker shows.', '控制横向阶段条上每个步骤的显示样式。'],
+    ['Icons', '图标'],
+    ['Short names', '简称'],
+    ['Card names over art', '卡图上叠加牌名'],
+    ['On every card, in every zone.', '在所有区域的每张牌上叠加显示英文牌名。'],
+    ['Action', '操作'],
+    ['Key', '按键'],
+    ['Game rail', '侧边栏显示'],
+    ['Priority & turn', '优先权与回合'],
+    ['Pass / Confirm', '让过 / 确认'],
+    ['Pass until combat', '跳过至战斗阶段'],
+    ['Pass until end of turn', '跳过至回合结束'],
+    ['Pass until my next turn', '跳过至我的下个回合'],
+    ['Pass until before my turn', '跳过至我回合前'],
+    ['Pass until action or end step', '跳过至有动作或结束步骤'],
+    ['Yield this turn', '本回合自动跳过'],
+    ['Yield continuously', '持续自动跳过'],
+    ['Yield to stack', '跳过当前堆叠'],
+    ['Combat', '战斗'],
+    ['Alpha Strike', '全军进攻'],
+    ['Clear attackers or blocks', '清空攻击或阻挡'],
+    ['Done (attack or blocks)', '确认（攻击或阻挡）'],
+    ['Casting & prompts', '施放与提示'],
+    ['Auto-pay mana', '自动支付法术力'],
+    ['Peek behind prompt', '隐藏弹窗查看牌桌'],
+    ['Cards & zones', '卡牌与区域'],
+    ['Inspect hovered card', '检视悬停的卡牌'],
+    ['Fixed keys', '固定快捷键'],
+    ['Does', '功能'],
+    ['⏎ Confirm (alias)', '⏎ 确认（备用）'],
+    ['Esc Cancel / close', 'Esc 取消 / 关闭'],
+    ['? Keyboard shortcuts', '? 查看快捷键'],
+    ['1–9 Pick listed option / hand card', '1–9 选择列表项 / 手牌'],
+    ['SHIFT (+confirm) OK & remember', 'SHIFT (+确认) 确认并记住'],
+    ['W U B R G Pick mana color', 'W U B R G 选择法术力颜色'],
+    ['↑ ↓ Navigate / step values', '↑ ↓ 切换选项 / 调整数值'],
+    ['Tab Move focus', 'Tab 切换焦点'],
+    ['CTRL (hold) Retain priority on cast', 'CTRL (按住) 施放后保留优先权'],
+    ['CTRL+SHIFT Toggle hold priority', 'CTRL+SHIFT 切换持续保留优先权'],
+    ['R Reset damage assignment', 'R 重置伤害分配'],
+    ['F2 Confirm or pass (legacy)', 'F2 确认或让过（旧版）'],
+    ['Confirm empty attacks', '空攻击确认'],
+    ['Ask before ending combat with no attackers when some could attack.', '有可攻击生物却未宣告攻击时，先弹窗确认再结束战斗。'],
+    ['Order graveyard', '坟墓场入坟排序'],
+    ['When several cards go to your graveyard at once. Holding priority always asks.', '多张牌同时进入坟墓场时是否询问顺序（保留优先权时始终询问）。'],
+    ['When a card cares', '仅相关牌在场时'],
+    ['Always', '总是询问'],
+    ['Reveal strip', '展示牌条停留时长'],
+    ['Show revealed cards over the board for this many seconds. 0 turns it off; the log keeps every reveal.', '牌桌上方展示公开牌的秒数。设为 0 关闭（日志仍会记录）。'],
+    ['Phase stops', '阶段停顿点'],
+    ['Reset to defaults', '恢复默认停顿'],
+    [
+      'The game stops and gives you priority in these steps. Your choices apply to every match and can still be changed in game.',
+      '游戏将在勾选的步骤停顿并给予你优先权。此设置对所有对局生效，对局中也可随时修改。',
+    ],
+    ['Step', '步骤'],
+    ['Your turn', '你的回合'],
+    ["Opponent's turn", '对手回合'],
+    ['Alerts', '消息提醒'],
+    ['When a game needs your move, someone joins your table, or a game starts.', '当轮到你操作、有人加入房间或对局开始时提醒你。'],
+    ['Pop-ups on other tabs', '后台标签页桌面通知'],
+    ['Allowed', '已允许'],
+    ['Blocked', '已拦截'],
+    ['Not available', '不可用'],
+    ['Allow pop-ups', '允许桌面通知'],
+    ['Allowed. Alerts reach you on another tab or app.', '已允许。切换标签页或应用时也能收到提醒。'],
+    ['Install Endstep', '安装 Endstep 应用'],
+    ["Use your browser's menu: Install, or Add to Home Screen.", '在浏览器菜单中选择“安装”或“添加到主屏幕”。'],
+    ['How to install', '如何安装'],
+    ['Install', '安装'],
+
+    // --- In-Game UI: Phases, Priority, Zones, Stack, Combat, Mana, Log, Post-Match ---
+    ['Play first', '选先手'],
+    ['Draw first', '选后手'],
+    ['Mulligan', '调度'],
+    ['YOU', '你'],
+    ['OPP', '对手'],
+    ['You have priority', '你拥有优先权'],
+    ['Opponent has priority', '对手拥有优先权'],
+    ['Your priority', '你的优先权'],
+    ['UNTAP', '重置'],
+    ['Untap', '重置'],
+    ['UPKEEP', '维持'],
+    ['Upkeep', '维持'],
+    ['DRAW', '抓牌'],
+    ['MAIN 1', '行动1'],
+    ['Main 1', '行动阶段 1'],
+    ['combat', '战斗'],
+    ['BEG.', '战始'],
+    ['Begin Combat', '战斗开始'],
+    ['ATTACKERS', '宣告攻击'],
+    ['Attackers', '宣告攻击者'],
+    ['BLOCKERS', '宣告阻挡'],
+    ['Blockers', '宣告阻挡者'],
+    ['1ST STRIKE', '先攻'],
+    ['1st Strike', '先攻伤害'],
+    ['DAMAGE', '伤害'],
+    ['Damage', '战斗伤害'],
+    ['END C.', '战终'],
+    ['End Combat', '战斗结束'],
+    ['main', '行动'],
+    ['MAIN 2', '行动2'],
+    ['Main 2', '行动阶段 2'],
+    ['ending', '结束'],
+    ['END STEP', '结束'],
+    ['End Step', '结束步骤'],
+    ['End step', '结束步骤'],
+    ['CLEANUP', '清除'],
+    ['Cleanup', '清除步骤'],
+    ['Main phase', '行动阶段'],
+    ['Main phase (post-combat)', '战后行动阶段'],
+    ['Phase steps and stops', '阶段步骤与停顿点'],
+    ['Phase stops changed from the defaults', '已自定义阶段停顿点'],
+    ['Advance to the next phase (F)', '推进至下一阶段 (F)'],
+    ['Pass Priority', '让过优先权'],
+    ['Passing…', '让过中…'],
+    ['Pass and lose mana', '让过并清空法术力'],
+    ['Floating mana empties if you pass.', '让过后法术力池中剩余的法术力将被清空。'],
+    ['Auto-pass', '自动跳过'],
+    ['Pass priority shortcuts', '快速跳过优先权'],
+    ['End of turn', '直至回合结束'],
+    ['Before my turn', '直至我回合前'],
+    ['Action / end step', '直至有动作/结束步骤'],
+    ['Next turn', '直至下个回合'],
+    ['Pass priority until end of turn?', '跳过优先权直至本回合结束？'],
+    ["You'll auto-pass through the rest of this turn. Cancel anytime with Esc.", '本回合剩余阶段将自动让过，可随时按 Esc 取消。'],
+    ['Auto-passing until', '自动跳过至'],
+    ['Auto-passing to', '自动跳过至'],
+    ['Skipping to', '正在跳过至'],
+    ['Click or press Escape to cancel', '点击或按 Esc 取消'],
+    ['Hold', '保留优先权'],
+    ['Hold ⌃⇧', '保留 ⌃⇧'],
+    [
+      'Hold priority — click or press Ctrl+Shift to keep priority after you cast, pause auto-yields and order every graveyard batch',
+      '保留优先权 — 点击或按 Ctrl+Shift：施放后保持优先权、暂停自动跳过，并手动排序每次入坟',
+    ],
+    ['Holding priority, click or press Ctrl+Shift to release', '正在保留优先权，点击或按 Ctrl+Shift 解除'],
+    ['Holding priority. Auto-yields are paused until you release it. Ctrl+Shift to release.', '正在保留优先权，自动跳过已暂停。按 Ctrl+Shift 解除。'],
+    ['Auto-yields paused', '自动跳过已暂停'],
+    ['Undo last action', '撤销上一步操作'],
+    [
+      'Take back the whole action you are in the middle of, including anything already paid',
+      '撤回当前正在进行的完整操作（包括已支付的费用）',
+    ],
+    ['Battlefield', '战场'],
+    ['The battlefield is empty.', '战场上没有永久物。'],
+    ['Resize battlefield split', '拖动调整战场分割线'],
+    ['Hand', '手牌'],
+    ['Drag to resize hand cards', '拖动调整手牌大小'],
+    ['cards in hand', '张手牌'],
+    ['Library', '牌库'],
+    ['cards in deck', '张牌库'],
+    ["You can't currently see any cards in your library...", '你目前无法查看牌库中的任何牌…'],
+    ['Graveyard', '坟墓场'],
+    ['Recency', '按入坟顺序'],
+    ['CMC', '法术力值'],
+    ['Pop out', '独立弹窗'],
+    ['Shared graveyard', '共享坟墓场'],
+    ['Exile', '放逐区'],
+    ['Outside the game', '游戏外'],
+    ['Outside the Game', '游戏外'],
+    ['Life total', '生命总值'],
+    ['Poison', '中毒'],
+    ['poison counter', '中毒指示物'],
+    ['Energy', '能量'],
+    ['energy counter', '能量指示物'],
+    ['Experience', '经验'],
+    ['experience counter', '经验指示物'],
+    ['rad counter', '辐射指示物'],
+    ['Monarch', '君主'],
+    ['The initiative', '先制权'],
+    ['Initiative', '先制权'],
+    ['An enduring story', '传纪'],
+    ["City's Blessing", '都市祝福'],
+    ["The city's blessing", '都市祝福'],
+    ['The Ring', '魔戒'],
+    ['The Ring has tempted them', '魔戒已引诱'],
+    ['Active Effects', '生效中的效应'],
+    ['Keyword Effects', '异能效应'],
+    ['Commander Effect', '指挥官效应'],
+    ['Emblem', '徽记'],
+    ['Dungeon', '地城'],
+    ['Effect', '效应'],
+    ['Lethal', '致命'],
+    ['Storm', '风暴'],
+    ['Deciding', '思考决策中'],
+    ['Revealed cards tracker', '已展示卡牌记录'],
+    ['No cards revealed yet.', '尚未展示任何卡牌。'],
+    ['No cards tracked.', '暂无记录卡牌。'],
+    ['The stack is empty.', '堆叠为空。'],
+    ['Spell', '咒语'],
+    ['Triggered Ability', '触发式异能'],
+    ['Triggered ability', '触发式异能'],
+    ['Activated Ability', '起动式异能'],
+    ['Activated ability', '起动式异能'],
+    ['Mana Ability', '法术力异能'],
+    ['Mana ability', '法术力异能'],
+    ['Replacement', '替代性效应'],
+    ['Replacement effect', '替代性效应'],
+    ['Auto-yield', '自动跳过'],
+    ['Always Yes', '总是选“是”'],
+    ['Always No', '总是选“否”'],
+    ['Disable auto-yields', '关闭自动跳过'],
+    ['Auto-yields', '自动跳过列表'],
+    ['Standing orders', '预设自动响应'],
+    ["Abilities you've told the engine to resolve without stopping for your priority.", '你已设置无需停顿、直接结算的异能列表。'],
+    ['Active. Marked abilities resolve on their own.', '已启用：标记的异能将自动结算。'],
+    ['Paused. Yielded abilities wait for you.', '已暂停：已标记的异能仍会停顿等待你。'],
+    ['Remember for', '生效范围'],
+    ['This game', '仅本局'],
+    ['This match', '整场比赛'],
+    ['No auto-yields or trigger answers.', '暂无自动跳过或触发预设。'],
+    ['Remembered orders', '已记住的预设'],
+    ['Forget', '清除'],
+    ['Forget all', '全部清除'],
+    ['Menu', '菜单'],
+    ['Board menu', '牌桌菜单'],
+    ['Show decklist', '查看牌表'],
+    ['Now', '当前'],
+    ['Registered', '登记牌表'],
+    ['As you sideboarded it', '换备后牌表'],
+    ['As you submitted it', '提交时牌表'],
+    ['Copy list', '复制牌表'],
+    ['Keyboard shortcuts', '快捷键一览'],
+    ['Enter fullscreen', '进入全屏'],
+    ['Exit fullscreen', '退出全屏'],
+    ['Arrange layout', '自定义布局'],
+    ['Undo layout change', '撤销布局修改'],
+    ['Reset layout', '重置布局'],
+    ['Export layout…', '导出布局…'],
+    ['Import layout from file…', '从文件导入布局…'],
+    ['Ask to rewind the turn', '请求回溯本回合'],
+    ['Leave replay', '退出录像'],
+    ['Concede', '投降'],
+    ['Concede game', '本局投降'],
+    ['Concede match', '整场投降'],
+    ['Concede?', '确认投降？'],
+    ['Concede game?', '确认本局投降？'],
+    ['Concede match?', '确认整场投降？'],
+    ["You'll lose. This can't be undone.", '你将直接输掉对局，此操作不可撤销。'],
+    ["Lose this game. The match continues. This can't be undone.", '输掉当前这一局（比赛继续），此操作不可撤销。'],
+    ["Forfeit the series. Your opponent wins the match. This can't be undone.", '放弃整场比赛并判对手获胜，此操作不可撤销。'],
+    ['Show back face', '查看背面'],
+    ['Show front face', '查看正面'],
+    ['Current keywords', '当前异能'],
+    ['Active keyword abilities', '当前生效的关键词异能'],
+    ['No ability text', '无规则叙述'],
+    ['can be activated', '可起动'],
+    ['Show all attached cards', '展开所有贴附卡牌'],
+    ['Stack the attached cards', '收起贴附卡牌'],
+    ['Your attack', '你的攻击'],
+    ['Declare attackers', '宣告攻击者'],
+    ['Alpha strike', '全军进攻'],
+    ['Attack with all eligible creatures', '所有可攻击生物全军进攻'],
+    ['Declare blockers', '宣告阻挡者'],
+    ['Order attackers', '排序攻击者'],
+    ['Order blockers', '排序阻挡者'],
+    ['Assign damage', '分配伤害'],
+    ['Assign lethal', '分配致命伤害'],
+    ['Divide the shield', '分配阻挡/护盾'],
+    ['On the board', '在战场上'],
+    ['Select any target', '选择任意目标'],
+    ['Tap a highlighted target', '点击高亮目标'],
+    ['Choose targets', '选择目标'],
+    ['No targets.', '无合法目标。'],
+    ['No blocks.', '不阻挡。'],
+    ['Confirm', '确认'],
+    ['Cancel', '取消'],
+    ['Done & remember', '确认并记住'],
+    ['Skip', '跳过'],
+    ['Hide recorded prompt to see the board', '暂时隐藏提示以查看牌桌'],
+    ['Show prompt', '显示操作提示'],
+    ['Auto Pay', '自动支付'],
+    ['Auto pay (A)', '自动支付 (A)'],
+    ['Pay', '支付'],
+    ["Don't pay", '不支付'],
+    ["Don't Pay — decline this cost", '不支付 — 拒绝支付此费用'],
+    ['Cancel mana payment and return spell', '取消支付法术力并退回咒语'],
+    ['Other sources', '其他来源'],
+    ['Pay 2 life', '支付 2 点生命'],
+    ['Pool', '法术力池'],
+    ['over budget', '超出可用法术力'],
+    ['Forced cast — must pay', '强制施放 — 必须支付'],
+    ["Can't pay this cost.", '无法支付此费用。'],
+    ['Scry', '占卜'],
+    ['Surveil', '刺探'],
+    ['Keep on Top', '保留在牌库顶'],
+    ['Top', '牌库顶'],
+    ['Bottom', '牌库底'],
+    ['Order Cards', '排列卡牌顺序'],
+    ['Order Abilities', '排列异能顺序'],
+    ['Resolve earlier (move left)', '更早结算（左移）'],
+    ['Resolve later (move right)', '更晚结算（右移）'],
+    ['Order cards put into Exile', '排列置入放逐区的牌'],
+    ['Order cards put onto the Battlefield', '排列放进战场的牌'],
+    ['Order cards put into your Graveyard', '排列置入你坟墓场的牌'],
+    ['Order cards put on the bottom of your Library', '排列置于你牌库底的牌'],
+    ['Choose a pile', '选择牌堆'],
+    ['Empty pile', '空牌堆'],
+    ['Name a card', '说出一个牌名'],
+    ['Name it', '确认牌名'],
+    ['Choose a type', '选择一个类别'],
+    ['Choose a number', '选择一个数字'],
+    ['White', '白色'],
+    ['Blue', '蓝色'],
+    ['Black', '黑色'],
+    ['Red', '红色'],
+    ['Green', '绿色'],
+    ['Colorless', '无色'],
+    ['SIDEBOARD / LESSONS', '备牌 / 课程'],
+    ['COMMAND ZONE', '统帅区'],
+    ['Loop shortcut', '循环捷径'],
+    ['Agree', '同意'],
+    ['Refuse', '拒绝'],
+    ['Cheats apply while you hold priority', '仅在你拥有优先权时可用作弊工具'],
+    ['Spawn to hand', '生成到手牌'],
+    ['Draw cards', '抓牌'],
+    ['Add mana', '增加法术力'],
+    ['Log', '日志'],
+    ['Game log', '对局日志'],
+    ['Open the whole log', '展开完整日志'],
+    ['Close game log', '关闭对局日志'],
+    ['Toggle search', '切换搜索'],
+    ['Search events…', '搜索日志事件…'],
+    ['Filter events', '筛选事件'],
+    ['More actions', '更多操作'],
+    ['Log actions', '日志操作'],
+    ['Events', '事件'],
+    ['Seen cards', '已见卡牌'],
+    ['↓ New events', '↓ 新事件'],
+    ['No events yet', '暂无日志事件'],
+    ['Spells', '咒语'],
+    ['Zones', '区域'],
+    ['Misc', '其他'],
+    ['You', '你'],
+    ['Notices', '系统通知'],
+    ['Essentials', '精简'],
+    ['Turns, damage, life, outcomes', '仅回合、伤害、生命与胜负'],
+    ['+ spells, combat, choices', '+ 咒语、战斗与抉择'],
+    ['Verbose', '详细'],
+    ['+ phases, shuffles, all chatter', '+ 阶段、洗牌与全部细节'],
+    ['Copy as text', '复制为纯文本'],
+    ['Copy as Markdown', '复制为 Markdown'],
+    ['Game over', '对局结束'],
+    ['Chat', '聊天'],
+    ['Chat messages', '聊天记录'],
+    ['The table is silent.', '牌桌目前很安静。'],
+    ['Quick replies', '快捷短语'],
+    ['Quick replies only', '仅允许快捷短语'],
+    ['Good luck, have fun', '祝你好运，玩得开心'],
+    ['Good game', '打得不错 (GG)'],
+    ['Thanks', '谢谢'],
+    ['Sorry', '抱歉'],
+    ["I'm here", '我在'],
+    ['Mute for this match', '本场比赛静音对方'],
+    ['Muted for this match', '已在本场静音对方'],
+    ['Unmute', '取消静音'],
+    ['Reply', '回复'],
+    ['Cancel reply', '取消回复'],
+    ['Sideboarding', '换备中'],
+    ['Choose commanders', '选择指挥官'],
+    ['Move cards between your main deck and sideboard.', '在主牌与备牌之间调整卡牌。'],
+    ['Basic lands', '基本地'],
+    ['Peek at board', '查看牌桌'],
+    ['Keep current', '保持当前牌表'],
+    ['Withdraw', '撤回提交'],
+    ['Discard changes', '放弃修改'],
+    ['Submitted. Waiting for your opponent.', '已提交，等待对手完成换备。'],
+    ['Submitted. Waiting for the other players.', '已提交，等待其他玩家完成换备。'],
+    ['You are away', '你当前处于离开状态'],
+    ['Waiting on you', '正在等待你的操作'],
+    ['Stepped away', '暂时离开'],
+    ['Still deciding', '仍在思考'],
+    ['Are you still there?', '你还在吗？'],
+    ['Last call', '最后警告'],
+    ['Come back before the timer ends or you forfeit the match.', '请在倒计时结束前返回，否则将判负。'],
+    ['Act before the timer ends or you forfeit the match.', '请在倒计时结束前操作，否则将判负。'],
+    ['Match Record', '比赛战绩'],
+    ['Victory', '胜利'],
+    ['Defeat', '战败'],
+    ['Game won.', '赢得本局。'],
+    ['Game lost.', '输掉本局。'],
+    ['Game drawn.', '本局平局。'],
+    ["The game froze, so this match isn't counted.", '对局卡死，本场比赛不计成绩。'],
+    ['Final turn', '最后回合'],
+    ["You've been eliminated", '你已被淘汰'],
+    ['Rematch', '再来一局'],
+    ['Accept Rematch', '接受再来一局'],
+    ['Waiting for your opponents to accept…', '等待对手接受再来一局…'],
+    ['The rematch was declined.', '对方拒绝了再来一局。'],
+    ['The rematch request was withdrawn.', '再来一局请求已撤回。'],
+    ['OK', '确定'],
+    ['Close', '关闭'],
+    ['Save', '保存'],
+    ['Yes', '是'],
+    ['No', '否'],
+    ['Edit', '编辑'],
+    ['Create', '创建'],
+    ['Submit', '提交'],
+    ['Continue', '继续'],
+    ['Loading…', '加载中…'],
+    ['Watch replay', '观看本场录像'],
+    ['Return to Lobby', '返回大厅'],
+  ];
+
+  const UI_EXACT_MAP = new Map(UI_EXACT_ENTRIES);
+
+  function translateSubTerm(str) {
+    const clean = str.trim();
+    if (clean === 'Draw') return '抓牌';
+    return UI_EXACT_MAP.get(clean) || clean;
+  }
+
+  const UI_PATTERNS = [
+    [/^(\d+)\s+online\s*·\s*(\d+)\s+games?$/i, (_, a, b) => `${a} 人在线 · ${b} 局对战`],
+    [/^Keep (\d+)$/, (_, n) => `保留 ${n} 张`],
+    [/^Keep this (\d+)-card hand, or mulligan\?$/, (_, n) => `保留这手 ${n} 张牌，还是调度？`],
+    [/^Mulligan to (\d+)$/, (_, n) => `调度至 ${n} 张`],
+    [
+      /^Confirm\s*·\s*You have won the coin toss, (.+?)\. Would you like to play or draw\?$/,
+      (_, p) => `确认 · 你赢得了猜先，${p}。请选择先手还是后手？`,
+    ],
+    [
+      /^You lost the last game, (.+?)\. Would you like to play or draw\?$/,
+      (_, p) => `你输掉了上一局，${p}。请选择先手还是后手？`,
+    ],
+    [/^T(\d+)$/, (_, n) => `第${n}回合`],
+    [/^T (\d+)\s*·\s*Your turn\s*·\s*(.+)$/, (_, n, ph) => `第 ${n} 回合 · 你的回合 · ${translateSubTerm(ph)}`],
+    [/^T (\d+)\s*·\s*Opponent's turn\s*·\s*(.+)$/, (_, n, ph) => `第 ${n} 回合 · 对手回合 · ${translateSubTerm(ph)}`],
+    [/^T (\d+)\s*·\s*Your turn$/, (_, n) => `第 ${n} 回合 · 你的回合`],
+    [/^T (\d+)\s*·\s*Opponent's turn$/, (_, n) => `第 ${n} 回合 · 对手回合`],
+    [
+      /^Your turn, turn (\d+), active player (.+?), storm count (\d+)$/,
+      (_, n, p, s) => `你的回合，第 ${n} 回合，主动牌手 ${p}，风暴数 ${s}`,
+    ],
+    [/^The Stack\s*·\s*(\d+)$/, (_, n) => `堆叠 · ${n}`],
+    [/^Graveyard \((\d+)\)$/, (_, n) => `坟墓场 (${n})`],
+    [/^Exile \((\d+)\)$/, (_, n) => `放逐区 (${n})`],
+    [/^Open library \((\d+) cards?\)$/, (_, n) => `查看牌库 (${n} 张)`],
+    [/^(.+?)'s Graveyard\s*·\s*(\d+) cards?$/, (_, p, n) => `${p} 的坟墓场 · ${n} 张牌`],
+    [/^(.+?)'s Library\s*·\s*(\d+) cards? total\s*·\s*(\d+) visible$/, (_, p, t, v) => `${p} 的牌库 · 共 ${t} 张 · 可见 ${v} 张`],
+    [/^Seats (\d+) of (\d+)$/, (_, a, b) => `座位 ${a} / ${b}`],
+    [/^(\d+) of (\d+) seats taken$/, (_, a, b) => `已入座 ${a} / ${b}`],
+    [/^Tables (\d+)$/, (_, n) => `房间 ${n}`],
+    [/^In queue (\d+)$/, (_, n) => `匹配中 ${n}`],
+    [/^Live (\d+)$/, (_, n) => `进行中 ${n}`],
+    [/^Yours (\d+)$/, (_, n) => `我的 ${n}`],
+    [/^Friends (\d+) online$/, (_, n) => `好友 (${n} 在线)`],
+    [/^Main deck (\d+)$/, (_, n) => `主牌 ${n}`],
+    [/^Sideboard (\d+)$/, (_, n) => `备牌 ${n}`],
+    [/^Decks (\d+)$/, (_, n) => `套牌 ${n}`],
+    [/^Cubes (\d+)$/, (_, n) => `轮抽池 ${n}`],
+    [/^(\d+) creatures?$/, (_, n) => `${n} 生物`],
+    [/^(\d+) spells?$/, (_, n) => `${n} 咒语`],
+    [/^(\d+) lands?$/, (_, n) => `${n} 地`],
+    [/^(\d+) cards?$/, (_, n) => `${n} 张牌`],
+    [/^(\d+) games?$/, (_, n) => `${n} 局`],
+    [/^(\d+) issues?$/, (_, n) => `${n} 个问题`],
+    [/^(\d+) life$/, (_, n) => `${n} 点生命`],
+    [/^(\d+) of (\d+) games?$/, (_, a, b) => `${a} / ${b} 局对战`],
+    [/^Show (\d+) more$/, (_, n) => `再显示 ${n} 项`],
+    [/^(\d+) left$/, (_, n) => `剩余 ${n} 席`],
+    [/^Legal in (.+?)\s*·\s*(\d+) cards?$/, (_, fmt, n) => `符合 ${translateSubTerm(fmt)} · ${n} 张牌`],
+    [/^Not legal in (.+)$/, (_, fmt) => `不符合 ${translateSubTerm(fmt)} 赛制`],
+    [/^No (.+?) deck$/, (_, fmt) => `暂无 ${translateSubTerm(fmt)} 套牌`],
+    [/^Keep it for (.+)$/, (_, fmt) => `保留用于 ${translateSubTerm(fmt)}`],
+    [/^Pin (.+?) to Play$/, (_, fmt) => `将 ${translateSubTerm(fmt)} 固定到对战页`],
+    [/^Mana value (\d+)$/, (_, n) => `法术力值 ${n}`],
+    [/^Begin with (.+)$/, (_, d) => `使用 ${d} 开始`],
+    [/^Waiting on (.+)$/, (_, p) => `等待 ${p}`],
+    [/^Opponent found: (.+)$/, (_, p) => `已找到对手：${p}`],
+    [/^Your deck: (.+)$/, (_, d) => `你的套牌：${d}`],
+    [/^Sideboarding for game (\d+)$/, (_, n) => `第 ${n} 局换备`],
+    [/^Move one to (.+)$/, (_, z) => `移动 1 张至${translateSubTerm(z)}`],
+    [/^Move all (\d+) to (.+)$/, (_, n, z) => `移动全部 ${n} 张至${translateSubTerm(z)}`],
+    [/^Won vs (.+)$/, (_, p) => `战胜 ${p}`],
+    [/^Won the match after (\d+) games?$/, (_, n) => `经 ${n} 局赢得本场比赛`],
+    [/^The match was drawn after (\d+) games?$/, (_, n) => `经 ${n} 局本场比赛平局`],
+    [/^You wrest the match from (.+)$/, (_, p) => `你战胜了 ${p}`],
+    [/^You yield the match to (.+)$/, (_, p) => `你向 ${p} 认输`],
+    [/^Game started\. (.+?) goes first\.$/, (_, p) => `对局开始，${p} 先手。`],
+    [/^(.+?) has kept a hand of (\d+) cards?$/, (_, p, n) => `${p} 保留了 ${n} 张起手`],
+    [/^(.+?): Kept (\d+)$/, (_, p, n) => `${p}：保留 ${n} 张`],
+    [/^(.+?) played (.+)$/, (_, p, c) => `${p} 使用了 ${c}`],
+    [/^(.+?) cast (.+?)\s*→\s*(.+)$/, (_, p, c, t) => `${p} 施放了 ${c} → ${t}`],
+    [/^(.+?) cast (.+)$/, (_, p, c) => `${p} 施放了 ${c}`],
+    [/^(.+?) triggered (.+)$/, (_, p, c) => `${p} 触发了 ${c}`],
+    [/^(.+?) declared (\d+) attackers?$/, (_, p, n) => `${p} 宣告了 ${n} 个攻击者`],
+    [/^Damage: (\d+) hit$/, (_, n) => `伤害：造成 ${n} 点`],
+    [/^Discarded: (.+)$/, (_, c) => `弃置：${c}`],
+    [/^Target (.+)$/, (_, t) => `指定目标：${t}`],
+    [/^Commander tax \+(\d+)$/, (_, n) => `统帅税 +${n}`],
+    [/^from (\d+) to (\d+)$/, (_, a, b) => `从 ${a} 到 ${b}`],
+    [/^Sort: (.+?)\s*·\s*(.+)$/, (_, a, b) => `排序：${translateSubTerm(a)} · ${translateSubTerm(b)}`],
+    [/^Sort: (.+)$/, (_, a) => `排序：${translateSubTerm(a)}`],
+    [/^Export (.+)$/, (_, n) => `导出 ${n}`],
+    [/^More for (.+)$/, (_, c) => `${c} 的更多操作`],
+    [/^Change printing of (.+)$/, (_, c) => `更换 ${c} 的印刷版本`],
+    [/^Remove one (.+)$/, (_, c) => `减少 1 张 ${c}`],
+    [/^Add one (.+)$/, (_, c) => `增加 1 张 ${c}`],
+    [/^Copies of (.+)$/, (_, c) => `${c} 的张数`],
+    [/^Preview (.+)$/, (_, c) => `预览 ${c}`],
+    [/^(.+?) details$/, (_, c) => `${c} 详情`],
+    [/^Auto-yield options for (.+)$/, (_, c) => `${c} 的自动跳过选项`],
+    [/^Stop (.+?) \(your turn\)$/, (_, ph) => `在你的回合于${translateSubTerm(ph)}停顿`],
+    [/^Stop (.+?) \(opponent's turn\)$/, (_, ph) => `在对手回合于${translateSubTerm(ph)}停顿`],
+    [/^Watch (.+?) vs (.+)$/, (_, a, b) => `观战 ${a} 对阵 ${b}`],
+    [/^Block (.+)$/, (_, p) => `屏蔽 ${p}`],
+    [/^Replying to (.+)$/, (_, p) => `回复 ${p}`],
+    [/^Reason: (.+)$/, (_, r) => `原因：${r}`],
+    [/^Your account: (.+)$/, (_, p) => `你的账号：${p}`],
+    [/^Won by (.+)$/, (_, p) => `冠军：${p}`],
+    [/^(.+?) is now (.+)\.$/, (_, d, fmt) => `${d} 已设为 ${translateSubTerm(fmt)}。`],
+  ];
+
+  function translateUiString(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    const normalized = raw.replace(/\u2019/g, "'").replace(/\u00A0/g, ' ');
+
+    // Context-sensitive disambiguation for words with different meanings across pages
+    if (normalized === 'Draw') {
+      return location.pathname.startsWith('/settings') || location.pathname.startsWith('/game') ? '抓牌' : '平';
+    }
+    if (normalized === 'Full') {
+      return location.pathname.startsWith('/settings') ? '完整' : '已满';
+    }
+    if (normalized === 'Table') {
+      return location.pathname.startsWith('/metagame') ? '表格' : '房间';
+    }
+
+    const exact = UI_EXACT_MAP.get(normalized);
+    if (exact) return exact;
+
+    for (let i = 0; i < UI_PATTERNS.length; i++) {
+      const [re, fn] = UI_PATTERNS[i];
+      const m = normalized.match(re);
+      if (m) return fn(...m);
+    }
+    return null;
+  }
+
+  const textStateMap = new WeakMap(); // Text -> { orig, applied }
+  const attrStateMap = new WeakMap(); // Element -> { [attr]: { orig, applied } }
+  const UI_ATTRS = ['placeholder', 'title', 'aria-label'];
+
+  function isExcludedForUi(node) {
+    const el = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+    if (!el) return true;
+    return Boolean(el.closest && el.closest(UI_EXCLUDE_SELECTOR));
+  }
+
+  function processTextNode(textNode) {
+    if (!textNode || textNode.nodeType !== Node.TEXT_NODE) return;
+    if (isExcludedForUi(textNode)) return;
+
+    const cur = textNode.nodeValue || '';
+    const state = textStateMap.get(textNode);
+
+    if (!settings.translateUI) {
+      if (state && cur === state.applied) {
+        textNode.nodeValue = state.orig;
+      }
+      textStateMap.delete(textNode);
+      return;
+    }
+
+    if (state && cur === state.applied) return;
+
+    const trimmed = cur.trim();
+    if (!trimmed) return;
+
+    const zh = translateUiString(trimmed);
+    if (!zh || zh === trimmed) return;
+
+    const leading = cur.slice(0, cur.indexOf(trimmed));
+    const trailing = cur.slice(cur.indexOf(trimmed) + trimmed.length);
+    const nextVal = leading + zh + trailing;
+
+    textStateMap.set(textNode, { orig: cur, applied: nextVal });
+    textNode.nodeValue = nextVal;
+  }
+
+  function processElementAttrs(el) {
+    if (!el || el.nodeType !== Node.ELEMENT_NODE) return;
+    if (isExcludedForUi(el)) return;
+
+    let map = attrStateMap.get(el);
+
+    if (!settings.translateUI) {
+      if (!map) return;
+      for (const attr of UI_ATTRS) {
+        const st = map[attr];
+        if (st && el.getAttribute(attr) === st.applied) {
+          el.setAttribute(attr, st.orig);
+        }
+      }
+      attrStateMap.delete(el);
+      return;
+    }
+
+    for (const attr of UI_ATTRS) {
+      const cur = el.getAttribute(attr);
+      if (!cur) continue;
+      const st = map ? map[attr] : null;
+      if (st && cur === st.applied) continue;
+
+      const trimmed = cur.trim();
+      if (!trimmed) continue;
+      const zh = translateUiString(trimmed);
+      if (!zh || zh === trimmed) continue;
+
+      if (!map) {
+        map = {};
+        attrStateMap.set(el, map);
+      }
+      map[attr] = { orig: cur, applied: zh };
+      el.setAttribute(attr, zh);
+    }
+  }
+
+  function translateUiSubtree(root) {
+    if (!root) return;
+    if (root.nodeType === Node.TEXT_NODE) {
+      processTextNode(root);
+      return;
+    }
+    if (root.nodeType !== Node.ELEMENT_NODE) return;
+    if (isExcludedForUi(root)) return;
+
+    processElementAttrs(root);
+
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        processTextNode(node);
+      } else if (node.nodeType === Node.ELEMENT_NODE) {
+        processElementAttrs(node);
+      }
+    }
+  }
+
+  const pendingUiRoots = new Set();
+  let uiRafId = 0;
+
+  function scheduleUiTranslation(node) {
+    if (!node || !document.body) return;
+    pendingUiRoots.add(node);
+    if (uiRafId) return;
+    uiRafId = requestAnimationFrame(() => {
+      uiRafId = 0;
+      const roots = Array.from(pendingUiRoots);
+      pendingUiRoots.clear();
+      if (roots.includes(document.body)) {
+        translateUiSubtree(document.body);
+        return;
+      }
+      for (const r of roots) {
+        if (r.isConnected) translateUiSubtree(r);
+      }
+    });
+  }
+
+  // =========================================================================
+  // 10. DOM MutationObserver, Safety Sweep, SPA Route Hooks & Alt-Peek
   // =========================================================================
   const domObserver = new MutationObserver((mutations) => {
     for (const m of mutations) {
-      if (m.type === 'attributes' && m.target && m.target.tagName === 'IMG') {
-        processImg(m.target);
+      if (m.type === 'attributes') {
+        if (m.attributeName === 'src' && m.target && m.target.tagName === 'IMG') {
+          processImg(m.target);
+        } else if (settings.translateUI && m.target && m.target.nodeType === Node.ELEMENT_NODE) {
+          processElementAttrs(m.target);
+        }
+      } else if (m.type === 'characterData') {
+        if (settings.translateUI) scheduleUiTranslation(m.target);
       } else if (m.type === 'childList') {
         for (const node of m.addedNodes) {
+          if (node.nodeType === Node.TEXT_NODE) {
+            if (settings.translateUI) scheduleUiTranslation(node);
+            continue;
+          }
           if (node.nodeType !== Node.ELEMENT_NODE) continue;
+          if (node.id === 'endstep-mtgch-ui-host') continue;
           if (node.tagName === 'IMG') {
             processImg(node);
           } else if (node.querySelectorAll) {
             const imgs = node.querySelectorAll('img');
             for (const img of imgs) processImg(img);
           }
+          if (settings.translateUI) scheduleUiTranslation(node);
         }
       }
     }
@@ -1658,8 +3129,15 @@
     const onRouteChange = () => {
       if (location.pathname === lastPath) return;
       lastPath = location.pathname;
-      setTimeout(scanAllImages, 200);
-      setTimeout(scanAllImages, 900);
+      if (settings.translateUI) scheduleUiTranslation(document.body);
+      setTimeout(() => {
+        scanAllImages();
+        if (settings.translateUI) scheduleUiTranslation(document.body);
+      }, 200);
+      setTimeout(() => {
+        scanAllImages();
+        if (settings.translateUI) scheduleUiTranslation(document.body);
+      }, 900);
       updateUIStats();
     };
 
@@ -1720,6 +3198,9 @@
 
   function startSafetySweep() {
     setInterval(() => {
+      if (settings.translateUI && document.body) {
+        scheduleUiTranslation(document.body);
+      }
       if (!shouldInterceptNetwork() || isAltPeeking) return;
       const imgs = document.querySelectorAll('img[src*="/api/cards/image"], img[src*="cards.scryfall.io"]');
       for (const img of imgs) {
@@ -1729,7 +3210,7 @@
   }
 
   // =========================================================================
-  // 10. Compact Floating Control Panel (Shadow DOM isolated)
+  // 11. Compact Floating Control Panel (Shadow DOM isolated)
   // =========================================================================
   let uiRefs = null;
 
@@ -1815,8 +3296,13 @@
       <div class="wrap">
         <div class="panel" id="panel">
           <div class="title">
-            <span>Endstep 中文卡图</span>
-            <small>v1.0.0 · MTGCH</small>
+            <span>Endstep 中文汉化</span>
+            <small>v1.1.0 · MTGCH</small>
+          </div>
+
+          <div class="row">
+            <label for="opt-ui">汉化网站界面 (UI)</label>
+            <input type="checkbox" id="opt-ui" />
           </div>
 
           <div class="row">
@@ -1872,12 +3358,14 @@
     const $ = (id) => shadow.getElementById(id);
     const panel = $('panel');
     const fab = $('fab');
+    const optUI = $('opt-ui');
     const optEnabled = $('opt-enabled');
     const optMirror = $('opt-mirror');
     const optFallback = $('opt-fallback');
     const optQuality = $('opt-quality');
     const optAlt = $('opt-alt');
 
+    optUI.checked = settings.translateUI;
     optEnabled.checked = settings.enabled;
     optMirror.checked = settings.mirrorFallback;
     optFallback.checked = settings.allowFallback;
@@ -1887,6 +3375,11 @@
     fab.addEventListener('click', () => {
       panel.classList.toggle('open');
       if (panel.classList.contains('open')) refreshCacheCount();
+    });
+
+    optUI.addEventListener('change', () => {
+      saveSettings({ translateUI: optUI.checked });
+      translateUiSubtree(document.body);
     });
 
     optEnabled.addEventListener('change', () => {
@@ -1949,6 +3442,7 @@
       stCached: $('st-cached'),
       stQueue: $('st-queue'),
       optEnabled,
+      optUI,
     };
 
     updateUIStats();
@@ -1972,6 +3466,11 @@
 
   function registerMenuCommands() {
     if (typeof GM_registerMenuCommand !== 'function') return;
+    GM_registerMenuCommand('切换界面汉化开关', () => {
+      saveSettings({ translateUI: !settings.translateUI });
+      if (uiRefs && uiRefs.optUI) uiRefs.optUI.checked = settings.translateUI;
+      translateUiSubtree(document.body);
+    });
     GM_registerMenuCommand('切换中文卡图开关', () => {
       saveSettings({ enabled: !settings.enabled });
       reapplyAllTrackedImages();
@@ -1984,7 +3483,7 @@
   }
 
   // =========================================================================
-  // 11. Bootstrap
+  // 12. Bootstrap
   // =========================================================================
   installImageInterceptors();
 
@@ -1999,11 +3498,13 @@
     domObserver.observe(document.body, {
       childList: true,
       subtree: true,
+      characterData: true,
       attributes: true,
-      attributeFilter: ['src'],
+      attributeFilter: ['src', 'placeholder', 'title', 'aria-label'],
     });
 
     scanAllImages();
+    if (settings.translateUI) translateUiSubtree(document.body);
     startSafetySweep();
   }
 
