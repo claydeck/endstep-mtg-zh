@@ -329,8 +329,29 @@
   // 4. IndexedDB + Memory Cache Layer
   // =========================================================================
   const memCache = new Map(); // cacheKey -> CacheRecord
+  const enNameToZhMap = new Map(); // lowercase English card/face name -> Chinese name
   const keyMetaMap = new Map(); // cacheKey -> parsed metadata ({ kind, id, set, cn, name })
   const cooldownUntil = new Map(); // cacheKey -> timestamp
+
+  function indexCardNamesFromRecord(key, rec) {
+    if (!rec || rec.status !== 'ok') return;
+    if (rec.face0Text && rec.face0Text.nameEn && rec.face0Text.name) {
+      enNameToZhMap.set(rec.face0Text.nameEn.toLowerCase(), rec.face0Text.name);
+    }
+    if (rec.face1Text && rec.face1Text.nameEn && rec.face1Text.name) {
+      enNameToZhMap.set(rec.face1Text.nameEn.toLowerCase(), rec.face1Text.name);
+    }
+    if (rec.face0Text && rec.face0Text.nameEn && rec.face1Text && rec.face1Text.nameEn && rec.face0Text.name && rec.face1Text.name) {
+      enNameToZhMap.set(
+        `${rec.face0Text.nameEn} // ${rec.face1Text.nameEn}`.toLowerCase(),
+        `${rec.face0Text.name} // ${rec.face1Text.name}`
+      );
+    }
+    if (key && key.startsWith('nm:') && rec.cardName) {
+      const en = key.slice(3).trim().toLowerCase();
+      if (en && !enNameToZhMap.has(en)) enNameToZhMap.set(en, rec.cardName);
+    }
+  }
 
   let dbPromise = null;
   let cachedCount = 0;
@@ -1534,6 +1555,7 @@
   }
 
   function applyRecordToMatchingImages(key, rec) {
+    indexCardNamesFromRecord(key, rec);
     const pendingSet = pendingImgsByKey.get(key);
     if (pendingSet) {
       pendingImgsByKey.delete(key);
@@ -1552,6 +1574,7 @@
       if (settings.translateUI) {
         scanAllCardDetailDialogs();
         scanAllGameLogs();
+        scanInGameCardNameTriggers();
       }
     }
     recountReplaced();
@@ -2005,6 +2028,13 @@
     ['Would you like to play or draw?', '要选先手还是后手？'],
     ['Passing left', '向左传包'],
     ['Passing right', '向右传包'],
+    ['Cast or pass.', '施放或让过。'],
+    ['Respond or pass.', '响应或让过。'],
+    ['Declare attackers.', '宣告攻击者。'],
+    ['Declare blockers.', '宣告阻挡者。'],
+    ['Assign damage.', '分配伤害。'],
+    ['Waiting for opponent.', '等待对手操作。'],
+    ['Waiting for opponent…', '等待对手操作…'],
     ['Even', '偶数'],
     ['Odd', '奇数'],
     ['Heads', '正面'],
@@ -2967,7 +2997,7 @@
     [/^Choose a value for X\.?$/i, () => '选择 X 的数值。'],
     [/^Choose one\s*[—:-]?$/i, () => '选择一项：'],
     [/^Choose two\s*[—:-]?$/i, () => '选择两项：'],
-    [/^Pay (.+)\?$/, (_, c) => `是否支付 ${c}？`],
+    [/^Pay (.+)\?$/, (_, c) => `是否支付 ${translateForgeCost(c)}？`],
     [/^Draw a card\?$/i, () => '是否抓一张牌？'],
     [/^Shuffle your library\?$/i, () => '是否洗你的牌库？'],
     [/^Reveal (.+)\?$/i, (_, x) => `是否展示 ${x}？`],
@@ -3171,6 +3201,14 @@
     return `${prefix}${mods.join('')}${mapped}`;
   }
 
+  function translateForgeCost(raw) {
+    let s = (raw || '').trim();
+    s = s.replace(/\b(\d+|X)\s+life\b/gi, '$1 点生命');
+    s = s.replace(/\b(\d+|X)\s+mana\b/gi, '$1 点法术力');
+    s = s.replace(/\b(\d+|X)\s+energy\b/gi, '$1 点能量');
+    return s;
+  }
+
   const FORGE_PROMPT_RULES = [
     [/^(?:Select|Choose) (.+?) to discard\.?$/i, (_, x) => `选择弃掉${translateForgeNounPhrase(x)}。`],
     [/^(?:Select|Choose) (.+?) to sacrifice\.?$/i, (_, x) => `选择牺牲${translateForgeNounPhrase(x)}。`],
@@ -3219,7 +3257,7 @@
     [/^Pay 2 life to have (.+?) enter(?: the battlefield)? untapped\?$/i, (_, c) => `是否支付 2 点生命让 ${c} 未横置进场？`],
     [/^Have (.+?) enter(?: the battlefield)? tapped\?$/i, (_, c) => `是否让 ${c} 横置进场？`],
     [/^Reveal (.+?) from your hand\?$/i, (_, x) => `是否从你手牌展示${translateForgeNounPhrase(x)}？`],
-    [/^Pay (.+?) to (.+?)\?$/i, (_, cost, act) => `是否支付 ${cost} 以 ${act}？`],
+    [/^Pay (.+?) to (.+?)\?$/i, (_, cost, act) => `是否支付 ${translateForgeCost(cost)} 以 ${act}？`],
     [/^Sacrifice (.+?)\?$/i, (_, x) => `是否牺牲${translateForgeNounPhrase(x)}？`],
     [/^Discard (.+?)\?$/i, (_, x) => `是否弃掉${translateForgeNounPhrase(x)}？`],
     [/^Exile (.+?)\?$/i, (_, x) => `是否放逐${translateForgeNounPhrase(x)}？`],
@@ -3679,8 +3717,13 @@
     UNTAP: '重置步骤',
     UPKEEP: '维持步骤',
     DRAW: '抓牌步骤',
+    BEGINNING: '开始阶段',
     MAIN1: '行动阶段 1',
     PRECOMBAT_MAIN: '行动阶段 1',
+    'MAIN PHASE': '行动阶段',
+    MAIN_PHASE: '行动阶段',
+    'MAIN PHASE (POST-COMBAT)': '战后行动阶段',
+    COMBAT: '战斗阶段',
     COMBAT_BEGIN: '战斗开始',
     BEGIN_COMBAT: '战斗开始',
     COMBAT_DECLARE_ATTACKERS: '宣告攻击者',
@@ -3690,6 +3733,9 @@
     COMBAT_END: '战斗结束',
     MAIN2: '行动阶段 2',
     POSTCOMBAT_MAIN: '行动阶段 2',
+    ENDING: '结束阶段',
+    'END STEP': '结束步骤',
+    END_STEP: '结束步骤',
     END_OF_TURN: '结束步骤',
     END: '结束步骤',
     CLEANUP: '清除步骤',
@@ -3892,48 +3938,32 @@
   function scanAllGameLogs() {
     if (!document.body) return;
 
-    // 1. Turn headers (.gl-turn)
+    // 1. Turn headers (.gl-turn) — scan all text nodes inside so both .gl-turn-num and compact sidebar T3/T4 translate
     const turns = document.querySelectorAll('.gl-turn');
     for (const el of turns) {
-      const num = el.querySelector('.gl-turn-num');
-      if (num) {
-        const tw = document.createTreeWalker(num, NodeFilter.SHOW_TEXT);
-        const tn = tw.nextNode();
-        if (tn) {
-          const st = textStateMap.get(tn);
-          if (!settings.translateUI) {
-            if (st && tn.nodeValue === st.applied) tn.nodeValue = st.orig;
-            textStateMap.delete(tn);
-          } else if (!(st && tn.nodeValue === st.applied)) {
-            const cur = (tn.nodeValue || '').trim();
-            if (/^T(\d+|\?)$/.test(cur)) {
-              const zh = `第 ${cur.slice(1)} 回合`;
-              textStateMap.set(tn, { orig: tn.nodeValue, applied: zh });
-              tn.nodeValue = zh;
-            }
-          }
+      const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let tn;
+      while ((tn = tw.nextNode())) {
+        const st = textStateMap.get(tn);
+        if (!settings.translateUI) {
+          if (st && tn.nodeValue === st.applied) tn.nodeValue = st.orig;
+          textStateMap.delete(tn);
+          continue;
         }
-      }
-      const own = el.querySelector('.gl-turn-owner');
-      if (own) {
-        const tw = document.createTreeWalker(own, NodeFilter.SHOW_TEXT);
-        const tn = tw.nextNode();
-        if (tn) {
-          const cur = (tn.nodeValue || '').trim();
-          const st = textStateMap.get(tn);
-          if (!settings.translateUI) {
-            if (st && tn.nodeValue === st.applied) tn.nodeValue = st.orig;
-            textStateMap.delete(tn);
-          } else if (!(st && tn.nodeValue === st.applied)) {
-            let zh = null;
-            if (cur === 'Your turn') zh = '你的回合';
-            else if (cur === "Opponent's turn") zh = '对手回合';
-            else if (/^(.+)'s turn$/.test(cur)) zh = cur.replace(/^(.+)'s turn$/, '$1 的回合');
-            if (zh) {
-              textStateMap.set(tn, { orig: tn.nodeValue, applied: zh });
-              tn.nodeValue = zh;
-            }
-          }
+        if (st && tn.nodeValue === st.applied) continue;
+        const cur = (tn.nodeValue || '').trim();
+        let zh = null;
+        if (/^T(\d+|\?)$/.test(cur)) zh = `第 ${cur.slice(1)} 回合`;
+        else if (cur === 'Your turn') zh = '你的回合';
+        else if (cur === "Opponent's turn") zh = '对手回合';
+        else if (/^(.+)'s turn$/.test(cur)) zh = cur.replace(/^(.+)'s turn$/, '$1 的回合');
+        if (zh) {
+          const raw = tn.nodeValue || '';
+          const leading = raw.slice(0, raw.indexOf(cur));
+          const trailing = raw.slice(raw.indexOf(cur) + cur.length);
+          const nextVal = leading + zh + trailing;
+          textStateMap.set(tn, { orig: raw, applied: nextVal });
+          tn.nodeValue = nextVal;
         }
       }
     }
@@ -3995,6 +4025,60 @@
     }
   }
 
+  // Translate interactive card-name triggers in game UI (e.g. Decision Surface "Steam Vents" header with dotted underline)
+  function scanInGameCardNameTriggers() {
+    if (!document.body) return;
+    if (!location.pathname.startsWith('/game') && !location.pathname.startsWith('/spectate')) return;
+
+    // 1. Explicit preview buttons/triggers (aria-label="Preview <Card>" / "预览 <Card>")
+    const previewEls = document.querySelectorAll('button[aria-label^="Preview "], button[aria-label^="预览 "], [data-card-name]');
+    for (const el of previewEls) {
+      if (el.closest('.es-dl-name, .es-dl-namebtn, .gl-card-name, .gl-card-name-static, #endstep-mtgch-ui-host')) continue;
+      translateLogCardNameButton(el);
+    }
+
+    // 2. Card names in the Decision Surface / Stack headers matching cards already known in this match
+    if (enNameToZhMap.size === 0) return;
+    const candidates = document.querySelectorAll('h1, h2, h3, h4, button, span, div');
+    for (const el of candidates) {
+      if (el.childElementCount > 0) continue;
+      if (
+        el.closest(
+          '#endstep-mtgch-ui-host, [translate="no"], .es-pname, .wr-player-nameplate, .gl-line, .gl-card-name, .gl-card-name-static, [data-testid="card-detail-oracle"], .mtgch-zh-oracle, [data-testid="chat-messages"]'
+        )
+      ) {
+        continue;
+      }
+
+      if (!settings.translateUI || isAltPeeking) {
+        if (el.dataset.mtgchInlineCardEn && el.dataset.mtgchInlineCardZh === '1') {
+          const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          const first = tw.nextNode();
+          if (first) first.nodeValue = el.dataset.mtgchInlineCardEn;
+          delete el.dataset.mtgchInlineCardZh;
+        }
+        continue;
+      }
+
+      const raw = el.textContent || '';
+      const trimmed = raw.trim();
+      if (!trimmed || trimmed.length > 64 || /[\u4e00-\u9fff]/.test(trimmed)) continue;
+
+      const zh = enNameToZhMap.get(trimmed.toLowerCase());
+      if (!zh || zh === trimmed) continue;
+
+      const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const first = tw.nextNode();
+      if (first && !tw.nextNode()) {
+        el.dataset.mtgchInlineCardEn = first.nodeValue;
+        const leading = first.nodeValue.slice(0, first.nodeValue.indexOf(trimmed));
+        const trailing = first.nodeValue.slice(first.nodeValue.indexOf(trimmed) + trimmed.length);
+        first.nodeValue = leading + zh + trailing;
+        el.dataset.mtgchInlineCardZh = '1';
+      }
+    }
+  }
+
   function translateUiSubtree(root) {
     if (!root) return;
     if (root.nodeType === Node.TEXT_NODE) {
@@ -4005,6 +4089,7 @@
     if (isExcludedForUi(root)) {
       scanAllCardDetailDialogs();
       scanAllGameLogs();
+      scanInGameCardNameTriggers();
       return;
     }
 
@@ -4021,6 +4106,7 @@
     }
     scanAllCardDetailDialogs();
     scanAllGameLogs();
+    scanInGameCardNameTriggers();
   }
 
   const pendingUiRoots = new Set();
@@ -4125,6 +4211,7 @@
             reapplyAllTrackedImages();
             scanAllCardDetailDialogs();
             scanAllGameLogs();
+            scanInGameCardNameTriggers();
             updateUIStats();
           }
         }
@@ -4138,6 +4225,7 @@
       reapplyAllTrackedImages();
       scanAllCardDetailDialogs();
       scanAllGameLogs();
+      scanInGameCardNameTriggers();
       updateUIStats();
     };
 
