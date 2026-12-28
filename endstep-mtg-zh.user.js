@@ -2737,7 +2737,6 @@
     ['Dungeon', '地城'],
     ['Effect', '效应'],
     ['Lethal', '致命'],
-    ['Storm', '风暴'],
     ['Deciding', '思考决策中'],
     ['Revealed cards tracker', '已展示卡牌记录'],
     ['No cards revealed yet.', '尚未展示任何卡牌。'],
@@ -3245,6 +3244,182 @@
     ['Loading…', '加载中…'],
     ['Watch replay', '观看本场录像'],
     ['Return to Lobby', '返回大厅'],
+
+    // --- Loop Shortcuts, In-Game Status Badges, Idle/Forfeit, Zone Pop-outs & Replay Player ---
+    ['proposes a loop shortcut: repeat', '提议执行循环捷径：重复'],
+    ['Enter 1 to act after the first iteration.', '输入 1 表示在第 1 次循环后立即介入操作。'],
+    ['It has already been shortened to 1 iteration — accept it or let it run.', '已缩短至仅 1 次循环 — 请选择接受或让其执行。'],
+    ['Repeat count too high, must be less than 20', '重复次数过高，需小于 20 次'],
+    ['Everyone has agreed.', '全员已同意。'],
+    ['Your turn to answer. You are the last to be asked.', '轮到你表态（你是最后一位需确认的玩家）。'],
+    ['Your clock is running until you answer.', '在你回复前，你的对局计时将继续扣除。'],
+    [
+      'Your clock is running, and it runs out before this accepts itself — answer to keep playing.',
+      '你的计时将在自动接受前耗尽 — 请尽快回复以继续对局。',
+    ],
+    ['Nothing decided', '尚未决定'],
+
+    ['ATTACKING', '进攻中'],
+    ['BLOCKING', '阻挡中'],
+    ['BLOCKED BY', '被阻挡'],
+    ['TARGETING', '指定目标中'],
+    ['PHASED OUT', '已跃离'],
+    ['Phased out', '已跃离'],
+    ['Transformed', '已转化'],
+    ['Summoning sick', '召唤失调'],
+    ['Summoning sick — cannot attack', '召唤失调 — 无法攻击'],
+    ['Must attack', '必须进攻'],
+    ['Must attack.', '必须进攻。'],
+    ['Combat · Divide Damage', '战斗 · 分配伤害'],
+    ['ASSIGNED DAMAGE', '已分配伤害'],
+    ['PREVENT', '防止'],
+    ['KEYWORDS', '异能关键词'],
+    ['Keywords', '异能关键词'],
+    ['Keyword', '异能关键词'],
+    ['Keyword abilities', '关键词异能'],
+    ['COUNTERS', '指示物'],
+    ['Counters', '指示物'],
+    ['damage this turn', '本回合已受伤害'],
+    ['Deathtouch · 1 is lethal', '死触 · 1 点伤害即致命'],
+    ['Trample · every blocker must be lethal to spill over', '践踏 · 需对每个阻挡者分配致命伤害后才可穿透'],
+    ['Reset damage assignment', '重置伤害分配'],
+    ['(Mana will be lost!)', '（多余法术力将流失！）'],
+    ['Click your plate to pay 2 life', '点击你的生命铭牌以支付 2 点生命'],
+    ['Send every eligible creature at one target you pick next', '让全部可攻击生物集中进攻你接下来选定的目标'],
+    ['Alpha at target…', '集火进攻目标…'],
+    ['Clear all attackers', '清空所有攻击者'],
+    ['face down', '牌面朝下'],
+    ['face down in exile', '牌面朝下放逐'],
+    ['face up in exile', '牌面朝上放逐'],
+    ['Show face-down', '查看牌背'],
+    ['Chosen values', '已选定项'],
+    ['One ability from this card is on the stack', '此牌有 1 个异能在堆叠上'],
+    ['On stack', '在堆叠上'],
+    ['(can be activated)', '（可起动）'],
+    ['Monarch — draw a card at your end step', '君主 — 在你结束步骤开始时抓一张牌'],
+    ['Initiative — venture further into Undercity at your upkeep', '先制权 — 在你维持开始时深入探索地底城'],
+    ["City's Blessing — 10 or more permanents control the city", '都市祝福 — 操控十个或更多永久物即可获得'],
+    [
+      'An enduring story — you kept three or more artifacts, legendaries, and/or Sagas',
+      '长存故事 — 你保留了至少三个神器、传奇永久物或传纪',
+    ],
+    ['The Ring tempts you', '魔戒引诱你'],
+
+    ['Come back to the game or you forfeit the match.', '请返回对局，否则将直接判负。'],
+    ['Act now or you forfeit the match.', '请立即操作，否则将直接判负。'],
+    ['Take an action or you forfeit the match.', '请进行操作，否则将直接判负。'],
+    ['If the timer ends, they forfeit automatically.', '倒计时结束时对方将自动判负。'],
+    ['If the timer ends, they forfeit the match.', '倒计时结束时对方将直接判负。'],
+    ['Your opponent', '你的对手'],
+    ['You left this game', '你已离开本局对战'],
+    ['Leave this game?', '确定离开本局对战？'],
+    ['Return to the game', '回到对局'],
+    ['Stop spectating', '退出观战'],
+    ['Spectating', '观战中'],
+    [
+      'Detach this zone into a movable, resizable window you can keep open during your turn',
+      '将此区域拆出为可拖动、可缩放的独立浮窗，回合中可常驻查看',
+    ],
+    ['Send to the floating tracker', '发送到悬浮追踪窗'],
+    ['Shared across all zone pop-outs & the reveal tracker.', '适用于全部区域独立浮窗与展示牌追踪窗。'],
+    ['Drag to resize · double-click to reset', '拖动调整尺寸 · 双击恢复默认'],
+    ['Drag, click, or use arrow keys to resize. Double-click to reset.', '拖动、点击或按方向键调整尺寸，双击恢复默认。'],
+    [
+      'Drag down to shrink. Drag up to grow. Double-tap to reset. Use arrow keys to resize or Home to reset.',
+      '下拉缩小、上拉放大，双击重置；也可用方向键微调或按 Home 重置。',
+    ],
+    ['Keep pulling to tuck the hand', '继续下拉以收起手牌'],
+    ['Move to decision panel (Esc)', '切换至决策面板 (Esc)'],
+    ['Open the decisions list.', '打开决策列表。'],
+    ['Hide (the log keeps it)', '隐藏（日志中仍会保留）'],
+    ['Hidden from your opponent. Only you may look.', '对对手隐藏，仅你可见。'],
+    ['Reveal notes stay', '保留展示提示'],
+    [
+      'Reveals, discards and scries beside the board. They hold while you point at them.',
+      '在牌桌旁显示公开、弃牌与占卜记录，鼠标悬停时保持停留。',
+    ],
+    ['Whatever was played this turn stays seen.', '本回合使用过的牌将保持可见。'],
+    ['Remove this reveal', '移除此条展示记录'],
+    ['Move chat window. Use arrow keys to reposition.', '移动聊天窗口（可用方向键调整位置）。'],
+    ['Resize chat window. Use arrow keys to resize.', '缩放聊天窗口（可用方向键调整尺寸）。'],
+    ['Close chat', '关闭聊天'],
+    ['Close decklist', '关闭牌表'],
+    ['Close preview', '关闭预览'],
+    ['Look at this card', '查看此牌'],
+    [
+      'The game has started; a forfeit clock runs against whichever seat it is waiting on. The countdown is on the board.',
+      '对局已开始，当前被等待的座位正在进行判负倒计时（见牌桌上方）。',
+    ],
+    ['Could not join spectate session.', '无法加入观战。'],
+    ['Could not reconnect to game. The game may have ended.', '无法重连到对局，该局可能已经结束。'],
+    ['This game could not be loaded.', '无法加载该对局。'],
+    ['This game has ended and can no longer be resumed.', '该对局已结束，无法继续。'],
+    ['This game has ended.', '该对局已结束。'],
+    ['Timed out waiting for game state.', '等待对局状态超时。'],
+    ['Load failed', '加载失败'],
+    ['Copy diagnostics', '复制诊断信息'],
+
+    ['Next frame', '下一帧'],
+    ['Previous frame', '上一帧'],
+    ['Next decision', '下一个决策点'],
+    ['Previous decision', '上一个决策点'],
+    ['Next decision (Shift+→)', '下一个决策点 (Shift+→)'],
+    ['Previous decision (Shift+←)', '上一个决策点 (Shift+←)'],
+    ['Replay shortcuts', '录像快捷键'],
+    ['Replay not found', '未找到该录像'],
+    ['Player view', '玩家视角'],
+    ['View mode', '查看模式'],
+    ['Recorded actions', '已记录操作'],
+    ['Recorded perspectives', '已记录视角'],
+    ['No available perspective', '暂无可用视角'],
+    ['No decisions', '无决策记录'],
+    ['No decisions were recorded.', '本段录像未记录到决策点。'],
+    ['No actions or events were captured in this perspective.', '该视角下未记录到任何操作或事件。'],
+    ['No part of the match was recorded.', '本场比赛未保存录像数据。'],
+    ['This recording contains no board frames.', '该录像中不包含牌桌画面帧。'],
+    ['This recording cannot be drawn', '无法渲染该录像画面'],
+    [
+      'The recorded board is damaged. Other player views may still be available.',
+      '当前视角的牌桌记录已损坏，可尝试切换其他玩家视角。',
+    ],
+    [
+      'Recorded on an older version of Endstep. Some board details may look different.',
+      '该录像录制自旧版 Endstep，部分牌桌细节显示可能略有差异。',
+    ],
+    ['Recorded perspectives become reviewable after the match ends.', '对局结束后方可回看各玩家视角。'],
+    [
+      'The match is still being recorded. Player views become available after it ends.',
+      '比赛仍在录制中，结束后将开放玩家视角回看。',
+    ],
+    ['This perspective is no longer available.', '该视角已不可用。'],
+    ['About this recording', '关于此录像'],
+    ['Loading match recording…', '正在加载对局录像…'],
+    ['The match recording could not be loaded.', '无法加载对局录像。'],
+    ["Couldn't load the replay", '无法加载录像'],
+    ["This replay can't be opened", '无法打开此录像'],
+    ['This replay has nothing to show', '此录像无内容可显示'],
+    ['This replay is too large to open', '此录像文件过大，无法打开'],
+    ['This file is too large to be a replay.', '该文件体积过大，不是有效的录像文件。'],
+    ["It's larger than the viewer can open.", '文件超出录像播放器支持的大小上限。'],
+    ['The replay file is damaged.', '录像文件已损坏。'],
+    ["This replay file is damaged and can't be opened.", '录像文件已损坏，无法打开。'],
+    ['This replay needs a newer version of Endstep', '此录像需要更新版本的 Endstep 才能打开'],
+    [
+      'This replay was saved by a newer version of Endstep. Reload the page to update, then try again.',
+      '此录像由更高版本的 Endstep 保存，请刷新页面更新后重试。',
+    ],
+    ['This replay is from a version of Endstep that can no longer be opened.', '此录像来自已停止兼容的旧版 Endstep，无法打开。'],
+    [
+      "Replay files aren't kept after the page reloads. Choose it again to keep watching.",
+      '刷新页面后本地录像不会保留，请重新选择文件继续观看。',
+    ],
+    ['Open the file again', '重新打开文件'],
+    ['Drop the file to open the replay', '松开鼠标以打开录像文件'],
+    ['Back to replays', '返回录像列表'],
+    ['That replay was already deleted.', '该录像已被删除。'],
+    ['It may have been deleted or passed the keep limit.', '该录像可能已被删除，或超出了保留数量上限。'],
+    ['Wait crosses a recording gap.', '等待时段跨越了录像中断区间。'],
+    ['Board at', '当前牌桌时刻'],
   ];
 
   const UI_EXACT_MAP = new Map(UI_EXACT_ENTRIES);
@@ -3304,7 +3479,69 @@
       (_, k) => `撤回当前正在进行的完整操作（含已付费用）(${k})`,
     ],
     [/^Attack with all eligible creatures at (.+)$/, (_, t) => `所有可攻击生物全军进攻 ${t}`],
-    [/^Hide prompt to peek at the board\s*—\s*(.+)$/, (_, k) => `隐藏提示查看牌桌 — ${k}`],
+    [/^Hide prompt to peek at the board\s*[—-]\s*(.+)$/, (_, k) => `隐藏提示查看牌桌 — ${k}`],
+    [/^Show prompt\s*[—-]\s*(.+)$/, (_, k) => `显示操作提示 — ${k}`],
+    [/^Accept all (\d+)$/i, (_, n) => `全部接受 (${n} 次)`],
+    [/^Accept all (\d+) iterations\.$/i, (_, n) => `接受全部 ${n} 次循环。`],
+    [/^Accepts automatically in (\d+)s$/i, (_, n) => `${n} 秒后自动接受`],
+    [/^Enter a number from 1 to (\d+) to act sooner\.$/i, (_, n) => `可输入 1 至 ${n} 的数字以提前介入操作。`],
+    [
+      /^Leave the field blank to accept all (\d+) iterations, or enter a smaller count to act sooner\.$/i,
+      (_, n) => `留空表示接受全部 ${n} 次循环，或输入更小次数以提前介入。`,
+    ],
+    [/^Your loop is running: all opponents accepted all (\d+)\.$/i, (_, n) => `循环执行中：所有对手均已同意全部 ${n} 次。`],
+    [/^Your loop is running: your opponent accepted all (\d+)\.$/i, (_, n) => `循环执行中：对手已同意全部 ${n} 次。`],
+    [
+      /^Your loop is running: your opponent did not answer, so all (\d+) were accepted\.$/i,
+      (_, n) => `循环执行中：对手未回复，已自动同意全部 ${n} 次。`,
+    ],
+    [
+      /^Your opponent shortened your loop to (\d+) of (\d+) iterations\s*[—-]\s*they act after iteration (\d+)\.$/i,
+      (_, a, b, c) => `对手将你的循环缩短为 ${a} / ${b} 次 — 对方将在第 ${c} 次循环后介入。`,
+    ],
+    [
+      /^Waiting for (.+?)\s*[—-]\s*(.+?) accepts automatically in (\d+)s\.$/i,
+      (_, a, b, s) => `等待 ${a} — ${b} 将在 ${s} 秒后自动接受。`,
+    ],
+    [
+      /^Waiting for (.+?)\s*[—-]\s*(.+?)'s clock runs out in (\d+)s\.$/i,
+      (_, a, b, s) => `等待 ${a} — ${b} 的计时还剩 ${s} 秒。`,
+    ],
+    [/^Resolution order, (\d+) abilities\. The leftmost resolves first\.$/i, (_, n) => `结算顺序（共 ${n} 个异能，最左侧最先结算）。`],
+    [/^(.+?) abilities from this card are on the stack$/i, (_, n) => `此牌有 ${n} 个异能在堆叠上`],
+    [/^(\d+) of (\d+) damage left to assign\.$/i, (_, a, b) => `剩余 ${a} / ${b} 点伤害待分配。`],
+    [/^Attached to (.+)$/i, (_, x) => `结附/佩戴于 ${x}`],
+    [/^Chosen color:\s*(.+)$/i, (_, x) => `已选颜色：${translateSubTerm(x)}`],
+    [/^Chosen type:\s*(.+)$/i, (_, x) => `已选类别：${translateSubTerm(x)}`],
+    [/^Chosen number:\s*(.+)$/i, (_, x) => `已选数字：${x}`],
+    [/^Chosen direction:\s*(.+)$/i, (_, x) => `已选方向：${x}`],
+    [/^Chosen odd or even:\s*(.+)$/i, (_, x) => `已选奇偶：${translateSubTerm(x)}`],
+    [/^Named card:\s*(.+)$/i, (_, x) => `已指定牌名：${x}`],
+    [/^(.+?) is your companion\.$/i, (_, x) => `${x} 是你的行侣。`],
+    [/^(.+?) is no longer your companion\.$/i, (_, x) => `${x} 已不再是你的行侣。`],
+    [/^Companion\s*[—-]\s*put (.+?) into your hand$/i, (_, x) => `行侣 — 将 ${x} 置于你手上`],
+    [/^Attacked with (.+?)\.$/i, (_, x) => `已指派 ${x} 进攻。`],
+    [/^(.+?):\s*(.+?) has priority\.$/i, (_, a, b) => `${a}：${b} 拥有优先权。`],
+    [/^(.+?) has priority\.$/i, (_, p) => `${p} 拥有优先权。`],
+    [/^(.+?) is deciding\.$/i, (_, p) => `${p} 正在思考决策。`],
+    [/^(.+?) is typing…$/i, (_, p) => `${p} 正在输入…`],
+    [/^(.+?) is still connected\.$/i, (_, p) => `${p} 仍保持连接。`],
+    [/^All (\d+) opponents are still connected\.$/i, (_, n) => `全部 ${n} 位对手仍在线。`],
+    [/^All (\d+) opponents have closed the game\.$/i, (_, n) => `全部 ${n} 位对手均已关闭对局。`],
+    [/^(.+?) left the game before answering\.$/i, (_, p) => `${p} 未作回复即离开了对局。`],
+    [/^(.+?) has closed the game\.$/i, (_, p) => `${p} 已关闭对局窗口。`],
+    [/^(.+?) did not answer in time\.$/i, (_, p) => `${p} 未能在规定时间内回复。`],
+    [/^(.+?) stepped away\. They forfeit if the timer ends\.$/i, (_, p) => `${p} 暂时离开，倒计时结束将自动判负。`],
+    [/^(.+?) must act now or forfeit the match\.$/i, (_, p) => `${p} 必须立即操作，否则将判负。`],
+    [/^Waiting for (.+?) to act\. They forfeit if the timer ends\.$/i, (_, p) => `正在等待 ${p} 操作，倒计时结束将自动判负。`],
+    [/^Showing (.+?)'s board$/i, (_, p) => `当前查看 ${p} 的战场`],
+    [/^View command zone\s*[—-]\s*(.+)$/i, (_, x) => `查看统帅区 — ${x}`],
+    [/^Outside the game\s*[—-]\s*(.+)$/i, (_, x) => `游戏外 — ${x}`],
+    [/^Recording starts on turn (\d+) of game (\d+)\.$/i, (_, a, b) => `录像从第 ${b} 局第 ${a} 回合开始。`],
+    [/^The replay against (.+)$/i, (_, p) => `对阵 ${p} 的录像`],
+    [/^Download replay of (.+)$/i, (_, p) => `下载对阵 ${p} 的录像`],
+    [/^Deleted the replay against (.+?)\.$/i, (_, p) => `已删除对阵 ${p} 的录像。`],
+    [/^Preparing the download of the replay against (.+)$/i, (_, p) => `正在准备下载对阵 ${p} 的录像`],
     [/^Round (\d+) of (\d+)$/, (_, a, b) => `第 ${a} / ${b} 轮`],
     [/^Round (\d+)$/, (_, n) => `第 ${n} 轮`],
     [/^Top cut,\s*round (\d+)$/i, (_, n) => `淘汰赛 · 第 ${n} 轮`],
@@ -3682,13 +3919,241 @@
     [/^(?:Would you like to|Do you want to) use (.+?)\?$/i, (_, x) => `是否使用 ${x}？`],
   ];
 
+  // In-game-only post-match sentence fragments & MTG keyword abilities (scoped to /game, /spectate, /replay
+  // so Metagame archetype names like "Storm", "Infect", "Cascade" are never mis-translated)
+  const IN_GAME_FRAGMENT_MAP = new Map([
+    ['You and', '你与'],
+    ['drew after', '战平，历经'],
+    ['The match was drawn after', '本场比赛平局，历经'],
+    ['You wrest the match from', '你击败了'],
+    ['You take the match after', '你赢得了本场比赛，历经'],
+    ['You yield the match to', '你向对手认输：'],
+    ['takes the match after', '赢得了本场比赛，历经'],
+    ['after', '，历经'],
+    ['turns.', '回合。'],
+    ['turns', '回合'],
+    ['turn.', '回合。'],
+    ['Last turn', '最后回合'],
+  ]);
+
+  const IN_GAME_KEYWORD_MAP = new Map([
+    // Evergreen & classic keywords
+    ['flying', '飞行'],
+    ['reach', '延势'],
+    ['trample', '践踏'],
+    ['first strike', '先攻'],
+    ['double strike', '连击'],
+    ['deathtouch', '死触'],
+    ['lifelink', '系命'],
+    ['vigilance', '警戒'],
+    ['haste', '敏捷'],
+    ['hexproof', '辟邪'],
+    ['shroud', '帷幕'],
+    ['indestructible', '不灭'],
+    ['flash', '闪现'],
+    ['defender', '守军'],
+    ['menace', '威慑'],
+    ['prowess', '灵技'],
+    ['ward', '守护'],
+    ['protection', '保护'],
+    ['fear', '恐惧'],
+    ['intimidate', '威吓'],
+    ['shadow', '次元幽影'],
+    ['horsemanship', '骑术'],
+    ['banding', '羁绊'],
+    ['rampage', '狂暴'],
+    ['flanking', '侧击'],
+    ['phasing', '跃离'],
+    ['wither', '凋萎'],
+    ['infect', '侵染'],
+    ['persist', '留存'],
+    ['undying', '不息'],
+    ['unleash', '脱缰'],
+    ['scavenge', '食腐'],
+    ['evolve', '进化'],
+    ['bloodthirst', '嗜血'],
+    ['devoid', '无质'],
+    ['ingest', '摄食'],
+    ['awaken', '觉醒'],
+    ['surge', '涌动'],
+    ['convoke', '召集'],
+    ['delve', '掘穴'],
+    ['improvise', '即兴'],
+    ['cascade', '倾曳'],
+    ['storm', '风暴'],
+    ['madness', '疯魔'],
+    ['morph', '变身'],
+    ['megamorph', '巨变身'],
+    ['manifest', '显化'],
+    ['mutate', '变异'],
+    ['suspend', '延缓'],
+    ['rebound', '弹回'],
+    ['retrace', '复咏'],
+    ['flashback', '返照'],
+    ['cycling', '循环'],
+    ['kicker', '增幅'],
+    ['multikicker', '多重增幅'],
+    ['escalate', '升级'],
+    ['entwine', '缠结'],
+    ['buyback', '购回'],
+    ['overload', '超载'],
+    ['aftermath', '余响'],
+    ['escape', '脱逃'],
+    ['partner', '拍档'],
+    ['changeling', '化形'],
+    ['investigate', '探查'],
+    ['explore', '探索'],
+    ['landfall', '地落'],
+    ['raid', '突袭'],
+    ['revolt', '起义'],
+    ['ferocious', '威猛'],
+    ['spell mastery', '咒语精通'],
+    ['threshold', '门槛'],
+    ['delirium', '躁狂'],
+    ['metalcraft', '金技'],
+    ['hellbent', '竭念'],
+    ['ascend', '登殿'],
+    ['amass', '囤兵'],
+    ['adapt', '适应'],
+    ['riot', '暴动'],
+    ['spectacle', '炫威'],
+    ['undergrowth', '林地'],
+    ['magecraft', '法术师'],
+    ['daybound', '日耀'],
+    ['nightbound', '夜阴'],
+    ['cleave', '劈砍'],
+    ['blitz', '闪击'],
+    ['casualty', '献祭'],
+    ['enlist', '征召'],
+    ['read ahead', '预读'],
+    ['bargain', '议价'],
+    ['craft', '制作'],
+    ['disguise', '伪装'],
+    ['cloak', '匿伏'],
+    ['saddle', '骑乘'],
+    ['plot', '设谋'],
+    ['spree', '狂欢'],
+    ['gift', '赠礼'],
+    ['offspring', '子裔'],
+    ['impending', '将至'],
+    ['skulk', '潜匿'],
+    ['myriad', '繁影'],
+    ['melee', '混战'],
+    ['exalted', '颂威'],
+    ['battle cry', '战嚎'],
+    ['living weapon', '活化武器'],
+    ['split second', '转瞬'],
+    ['miracle', '奇迹'],
+    ['ninjutsu', '忍术'],
+    ['unearth', '破坟'],
+    ['encore', '返场'],
+    ['disturb', '惊扰'],
+    ['exploit', '榨取'],
+    ['emerge', '现身'],
+    ['dash', '疾行'],
+    ['prowl', '潜行'],
+    ['evoke', '呼魂'],
+    ['cipher', '暗码'],
+    ['extort', '敲诈'],
+    ['bestow', '神授'],
+    ['tribute', '献礼'],
+    ['outlast', '延生'],
+    ['bolster', '振励'],
+    ['renown', '名望'],
+    ['crew', '搭载'],
+    ['fabricate', '装配'],
+    ['embalm', '遗存'],
+    ['eternalize', '永生'],
+    ['afflict', '折磨'],
+    ['mentor', '督教'],
+    ['jump-start', '再起'],
+    ['afterlife', '来世'],
+    ['foretell', '预言'],
+    ['boast', '夸耀'],
+    ['decayed', '腐朽'],
+    ['training', '训练'],
+    ['connive', '谋划'],
+    ['toxic', '下毒'],
+    ['for mirrodin!', '为了秘罗地！'],
+    ['backup', '后援'],
+    ['swampwalk', '沼泽行者'],
+    ['islandwalk', '海岛行者'],
+    ['forestwalk', '树林行者'],
+    ['mountainwalk', '山脉行者'],
+    ['plainswalk', '平原行者'],
+  ]);
+
+  const PROT_TARGET_MAP = {
+    white: '白色',
+    blue: '蓝色',
+    black: '黑色',
+    red: '红色',
+    green: '绿色',
+    colorless: '无色',
+    multicolored: '多色',
+    monocolored: '单色',
+    artifacts: '神器',
+    creatures: '生物',
+    instants: '瞬间',
+    sorceries: '法术',
+    enchantments: '结界',
+    planeswalkers: '鹏洛客',
+    lands: '地',
+    demons: '恶魔',
+    dragons: '龙',
+    goblins: '鬼怪',
+    zombies: '灵俑',
+    everything: '所有事物',
+  };
+
+  function translateInGameKeyword(str) {
+    const exact = IN_GAME_KEYWORD_MAP.get(str.toLowerCase());
+    if (exact) return exact;
+
+    let m;
+    if ((m = str.match(/^Ward\s+(\{[^}]+\}|\d+)$/i))) return `守护 ${m[1]}`;
+    if ((m = str.match(/^Scry\s+(\d+)$/i))) return `占卜 ${m[1]}`;
+    if ((m = str.match(/^Surveil\s+(\d+)$/i))) return `刺探 ${m[1]}`;
+    if ((m = str.match(/^Cycling\s+(\{[^}]+\}|\d+)$/i))) return `循环 ${m[1]}`;
+    if ((m = str.match(/^Kicker\s+(\{[^}]+\})$/i))) return `增幅 ${m[1]}`;
+    if ((m = str.match(/^Flashback\s+(\{[^}]+\})$/i))) return `返照 ${m[1]}`;
+    if ((m = str.match(/^Equip\s+(\{[^}]+\})$/i))) return `佩带 ${m[1]}`;
+    if ((m = str.match(/^Crew\s+(\d+)$/i))) return `搭载 ${m[1]}`;
+    if ((m = str.match(/^Saddle\s+(\d+)$/i))) return `骑乘 ${m[1]}`;
+    if ((m = str.match(/^Annihilator\s+(\d+)$/i))) return `歼灭 ${m[1]}`;
+    if ((m = str.match(/^Toxic\s+(\d+)$/i))) return `下毒 ${m[1]}`;
+    if ((m = str.match(/^Dredge\s+(\d+)$/i))) return `发掘 ${m[1]}`;
+    if ((m = str.match(/^Modular\s+(\d+)$/i))) return `套件 ${m[1]}`;
+    if ((m = str.match(/^Bushido\s+(\d+)$/i))) return `武士道 ${m[1]}`;
+    if ((m = str.match(/^Suspend\s+(\d+)$/i))) return `延缓 ${m[1]}`;
+    if ((m = str.match(/^Vanishing\s+(\d+)$/i))) return `消逝 ${m[1]}`;
+    if ((m = str.match(/^Fading\s+(\d+)$/i))) return `消退 ${m[1]}`;
+    if ((m = str.match(/^Affinity for (.+)$/i))) {
+      const t = PROT_TARGET_MAP[m[1].toLowerCase()] || translateSubTerm(m[1]);
+      return `${t}亲和`;
+    }
+    if ((m = str.match(/^Protection from (.+)$/i))) {
+      const t = PROT_TARGET_MAP[m[1].toLowerCase()] || translateSubTerm(m[1]);
+      return `反${t}保护`;
+    }
+    if ((m = str.match(/^Hexproof from (.+)$/i))) {
+      const t = PROT_TARGET_MAP[m[1].toLowerCase()] || translateSubTerm(m[1]);
+      return `反${t}辟邪`;
+    }
+    return null;
+  }
+
   function translateUiString(raw) {
     if (!raw || typeof raw !== 'string') return null;
     const normalized = raw.replace(/\u2019/g, "'").replace(/\u00A0/g, ' ');
+    const inMatchRoute =
+      location.pathname.startsWith('/game') ||
+      location.pathname.startsWith('/spectate') ||
+      location.pathname.startsWith('/replay');
 
     // Context-sensitive disambiguation for words with different meanings across pages
     if (normalized === 'Draw') {
-      return location.pathname.startsWith('/settings') || location.pathname.startsWith('/game') ? '抓牌' : '平';
+      return location.pathname.startsWith('/settings') || inMatchRoute ? '抓牌' : '平';
     }
     if (normalized === 'Full') {
       return location.pathname.startsWith('/settings') ? '完整' : '已满';
@@ -3700,6 +4165,11 @@
     const exact = UI_EXACT_MAP.get(normalized);
     if (exact) return exact;
 
+    if (inMatchRoute) {
+      const frag = IN_GAME_FRAGMENT_MAP.get(normalized);
+      if (frag) return frag;
+    }
+
     for (let i = 0; i < UI_PATTERNS.length; i++) {
       const [re, fn] = UI_PATTERNS[i];
       const m = normalized.match(re);
@@ -3710,6 +4180,11 @@
       const [re, fn] = FORGE_PROMPT_RULES[i];
       const m = normalized.match(re);
       if (m) return fn(...m);
+    }
+
+    if (inMatchRoute) {
+      const kw = translateInGameKeyword(normalized);
+      if (kw) return kw;
     }
     return null;
   }
@@ -3747,8 +4222,9 @@
     const zh = translateUiString(trimmed);
     if (!zh || zh === trimmed) return;
 
-    const leading = cur.slice(0, cur.indexOf(trimmed));
+    let leading = cur.slice(0, cur.indexOf(trimmed));
     const trailing = cur.slice(cur.indexOf(trimmed) + trimmed.length);
+    if (/^[，。、；：！？）】」』]/.test(zh)) leading = '';
     const nextVal = leading + zh + trailing;
 
     textStateMap.set(textNode, { orig: cur, applied: nextVal });
