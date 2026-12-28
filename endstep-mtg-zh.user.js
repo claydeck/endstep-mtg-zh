@@ -2976,7 +2976,6 @@
     ],
     [/^OPP TURN\s+T(\d+)$/i, (_, n) => `对手回合 T${n}`],
     [/^YOUR TURN\s+T(\d+)$/i, (_, n) => `你的回合 T${n}`],
-    [/^T(\d+)$/, (_, n) => `第${n}回合`],
     [/^Pack (\d+)\s*·\s*Pick (\d+)$/, (_, a, b) => `第 ${a} 包 · 第 ${b} 抓`],
     [/^(\d+)s ago$/, (_, n) => `${n} 秒前`],
     [/^(\d+)m ago$/, (_, n) => `${n} 分钟前`],
@@ -3002,10 +3001,10 @@
     [/^Shuffle your library\?$/i, () => '是否洗你的牌库？'],
     [/^Reveal (.+)\?$/i, (_, x) => `是否展示 ${x}？`],
     [/^Look at the top (\d+) cards? of your library\.?$/i, (_, n) => `检视你牌库顶的 ${n} 张牌。`],
-    [/^T (\d+)\s*·\s*Your turn\s*·\s*(.+)$/, (_, n, ph) => `第 ${n} 回合 · 你的回合 · ${translateSubTerm(ph)}`],
-    [/^T (\d+)\s*·\s*Opponent's turn\s*·\s*(.+)$/, (_, n, ph) => `第 ${n} 回合 · 对手回合 · ${translateSubTerm(ph)}`],
-    [/^T (\d+)\s*·\s*Your turn$/, (_, n) => `第 ${n} 回合 · 你的回合`],
-    [/^T (\d+)\s*·\s*Opponent's turn$/, (_, n) => `第 ${n} 回合 · 对手回合`],
+    [/^T (\d+)\s*·\s*Your turn\s*·\s*(.+)$/, (_, n, ph) => `T${n} · 你的回合 · ${translateSubTerm(ph)}`],
+    [/^T (\d+)\s*·\s*Opponent's turn\s*·\s*(.+)$/, (_, n, ph) => `T${n} · 对手回合 · ${translateSubTerm(ph)}`],
+    [/^T (\d+)\s*·\s*Your turn$/, (_, n) => `T${n} · 你的回合`],
+    [/^T (\d+)\s*·\s*Opponent's turn$/, (_, n) => `T${n} · 对手回合`],
     [
       /^Your turn, turn (\d+), active player (.+?), storm count (\d+)$/,
       (_, n, p, s) => `你的回合，第 ${n} 回合，主动牌手 ${p}，风暴数 ${s}`,
@@ -3938,7 +3937,7 @@
   function scanAllGameLogs() {
     if (!document.body) return;
 
-    // 1. Turn headers (.gl-turn) — scan all text nodes inside so both .gl-turn-num and compact sidebar T3/T4 translate
+    // 1. Turn headers (.gl-turn) — keep compact T1/T2/T3 labels as-is, only translate turn owner
     const turns = document.querySelectorAll('.gl-turn');
     for (const el of turns) {
       const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -3953,8 +3952,7 @@
         if (st && tn.nodeValue === st.applied) continue;
         const cur = (tn.nodeValue || '').trim();
         let zh = null;
-        if (/^T(\d+|\?)$/.test(cur)) zh = `第 ${cur.slice(1)} 回合`;
-        else if (cur === 'Your turn') zh = '你的回合';
+        if (cur === 'Your turn') zh = '你的回合';
         else if (cur === "Opponent's turn") zh = '对手回合';
         else if (/^(.+)'s turn$/.test(cur)) zh = cur.replace(/^(.+)'s turn$/, '$1 的回合');
         if (zh) {
