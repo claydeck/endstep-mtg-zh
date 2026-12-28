@@ -54,6 +54,7 @@
   const DEFAULT_SETTINGS = {
     enabled: true,
     translateUI: true,
+    zhCardSearch: true, // Chinese card search helper in Deck Builder input.es-cn-input
     allowFallback: true,
     mirrorFallback: true, // Intercept /api/cards/image & cards.scryfall.io, fallback to images.mtgch.com/sf/
     quality: 'auto', // 'auto' | 'large'
@@ -1575,6 +1576,7 @@
         scanAllCardDetailDialogs();
         scanAllGameLogs();
         scanInGameCardNameTriggers();
+        scanStackAbilityBodies();
       }
     }
     recountReplaced();
@@ -1748,6 +1750,9 @@
     '.es-cs-h1',
     '.es-ct-fh',
     '.mtgch-zh-oracle',
+    '.mtgch-zh-ability-ref',
+    '#endstep-mtgch-zh-search-popup',
+    '[data-testid="ability-body"]',
     '.ability-body',
     '[data-testid="chat-messages"] .body-serif',
     '.es-tbl-chat .body-serif',
@@ -2939,6 +2944,295 @@
     ['Waiting for your opponents to accept…', '等待对手接受再来一局…'],
     ['The rematch was declined.', '对方拒绝了再来一局。'],
     ['The rematch request was withdrawn.', '再来一局请求已撤回。'],
+    // --- Long In-Game Hover Tooltips, Phase Help & Shortcut Descriptions ---
+    [
+      'The proceed key — passes priority, or confirms whatever the game is asking (blocks, damage, targets, selections).',
+      '通用确认键 — 让过优先权，或确认当前操作（阻挡、伤害分配、指定目标、卡牌选择等）。',
+    ],
+    [
+      'Auto-pass priority until your next combat. Can be pre-queued while waiting.',
+      '自动让过优先权直到你的下个战斗阶段（等待时也可提前预约）。',
+    ],
+    ['Auto-pass priority until the end of this turn.', '自动让过优先权直到本回合结束。'],
+    ['Auto-pass priority until the start of your next turn.', '自动让过优先权直到你下个回合开始。'],
+    [
+      'Auto-pass priority to the end step of the turn right before yours (the last window before your untap). Works in 2/3/4-player games.',
+      '自动让过优先权直到你回合前的那个结束步骤（重置前最后一个响应窗口），支持 2/3/4 人局。',
+    ],
+    [
+      'Auto-pass priority until an opponent casts a spell, activates or triggers an ability, attacks, or the nearest end step arrives, whichever comes first.',
+      '自动让过优先权，直到对手施放咒语、起动/触发异能、宣告攻击，或到达最近的结束步骤（以先到者为准）。',
+    ],
+    ['Toggle auto-yield for the rest of the current turn.', '切换本回合剩余时间自动跳过。'],
+    ['Toggle continuous auto-yield until you cancel it.', '切换持续自动跳过，直到手动取消。'],
+    [
+      'Pass priority repeatedly until the stack finishes resolving — stopping if an opponent adds to it, while your own triggers keep it going. Never skips a phase.',
+      '持续让过优先权直到当前堆叠结算完毕（对手往堆叠加东西时会停下，自己的触发不会中断，且绝不跳过阶段）。',
+    ],
+    ['Only available while you hold priority over a non-empty stack', '仅在堆叠非空且你拥有优先权时可用'],
+    ['My next turn', '我的下个回合'],
+    ['This turn', '本回合'],
+    ['Continuous', '持续跳过'],
+    ['Stack', '当前堆叠'],
+    ['Holding priority — click or press Ctrl+Shift to release', '正在保留优先权 — 点击或按 Ctrl+Shift 解除'],
+    [
+      'Holding priority, auto-yields paused — click or press Ctrl+Shift to release',
+      '正在保留优先权（自动跳过已暂停）— 点击或按 Ctrl+Shift 解除',
+    ],
+    [
+      'Hold priority — Ctrl+Shift to keep priority after you cast, pause auto-yields and order every graveyard batch',
+      '保留优先权 — 按 Ctrl+Shift：施放后保持优先权、暂停自动跳过并手动排序入坟',
+    ],
+    ['Holding priority. Ctrl+Shift to release.', '正在保留优先权，按 Ctrl+Shift 解除。'],
+    ['Paused while Hold Priority is on. Resumes when you release it.', '保留优先权期间已暂停，解除后自动恢复。'],
+    ['Keep priority after you cast, and pause auto-yields', '施放后保持优先权，并暂停自动跳过'],
+    [
+      'Take back your last action — a land drop, an activation, a cast — whenever the engine says it is still reversible. Works mid-cast too: from a targeting, mode or payment prompt it rewinds the whole cast.',
+      '撤回上一步可撤销的操作（下地、起动异能、施放咒语等）；施放中途选目标/模式/支付费用时也可整体撤回。',
+    ],
+    [
+      'Declare every eligible attacker while declaring attackers. With several things to attack and nobody attacking yet, it first asks which one; once someone attacks, it adds everyone else.',
+      '宣告攻击时一键选定全部可攻击生物（有多个可攻击对象且尚未进攻时先询问攻击目标）。',
+    ],
+    ['Alpha strike…', '全军进攻…'],
+    ['Alpha', '全攻'],
+    ['Alpha…', '全攻…'],
+    [
+      'Clear every attacker you have chosen while declaring attackers, or every block while declaring blockers.',
+      '一键清空已选的所有攻击者或阻挡者。',
+    ],
+    [
+      'Finish declaring attackers or blockers. Unset, the Pass / Confirm key does it. Set, this key does, and Pass / Confirm and F2 no longer do (Enter still does), so passing priority can never end your attack or your blocks by accident.',
+      '确认攻击或阻挡。未绑定时由“让过/确认”键触发；绑定后仅此键与 Enter 生效，避免误按让过直接结束攻防。',
+    ],
+    ['Advance to the next phase', '推进至下一阶段'],
+    ['Let the engine pick a legal payment for the cost being paid.', '由规则引擎自动选择合法法术力支付当前费用。'],
+    ['Collapse an open prompt window to peek at the battlefield; press again to restore.', '收起当前提示窗口以查看战场，再按一次恢复。'],
+    ['Hide recorded prompt', '隐藏操作提示'],
+    ['Pin the card under the cursor to the detail panel (same as right-click).', '将鼠标悬停的卡牌固定到详情面板（同右键）。'],
+    ['Menu — card size, decklist, settings, concede. Esc opens it, or right-click the board.', '菜单 — 卡图大小、牌表、设置、投降（按 Esc 或右键牌桌打开）。'],
+    [
+      'Two thumbs set the smallest and largest card size; cards auto-fit between them. Drag or use arrow keys. Double-click to reset.',
+      '两个滑块分别设定最小和最大卡图尺寸，卡牌会在区间内自适应。可拖动或用方向键微调，双击重置。',
+    ],
+    ['Auto-yielded — priority passes automatically', '已自动跳过 — 将自动让过优先权'],
+    ['Auto-yielding', '自动跳过中'],
+    ["Or swipe the step up for the opponent's turn, down for yours.", '或向上滑动步骤设为对手回合停顿、向下滑动设为自己回合停顿。'],
+    ['Untap all permanents.', '重置全部永久物。'],
+    ['Trigger upkeep effects.', '触发维持步骤效应。'],
+    ['Draw a card.', '抓一张牌。'],
+    ['Combat begins.', '进入战斗阶段。'],
+    ['First-strike damage.', '结算先攻伤害。'],
+    ['Combat damage.', '结算战斗伤害。'],
+    ['Combat ends.', '战斗阶段结束。'],
+    ['End-of-turn triggers.', '触发回合结束效应。'],
+
+    // --- Limited / Draft / Sealed Table UI ---
+    ['Pack', '补充包'],
+    ['Pick', '选牌'],
+    ['Your pack', '当前补充包'],
+    ['Your next pack', '下一包'],
+    ['Your first pack', '第一包'],
+    ['Waiting for a pack', '等待补充包传来'],
+    ['Waiting for your next pack', '等待下一包传来'],
+    ['Your picks', '已选卡牌'],
+    ['Booster draft', '补充包轮抽'],
+    ['Draft Complete', '轮抽完成'],
+    ['Your Draft Pool', '你的轮抽牌池'],
+    ['Sort pack', '排序补充包'],
+    ['Pack order', '原始顺序'],
+    ['Passes left', '向左传包'],
+    ['Passes right', '向右传包'],
+    ['Time is up; the server picks for you', '倒计时结束，系统已自动为你选牌'],
+    ['auto-pick', '自动选牌'],
+    ['to pick', '待选'],
+    ['at most', '至多'],
+    ['Choose a card', '选择一张牌'],
+    ['Undo pick', '撤销选牌'],
+    ['Undo your last pick (Ctrl+Z)', '撤销上一次选牌 (Ctrl+Z)'],
+    ['Your last pack has been passed on, so that pick is final.', '上一包已经传给下家，该次选牌无法撤销。'],
+    ['Bot seat · picks at once', 'AI 座位 · 立即选牌'],
+    ['Left · a bot picks for this seat', '已离开 · 由 AI 接管选牌'],
+    ['Your draft seat went to a bot', '你的轮抽座位已由 AI 接管'],
+    ['Basic land in your deck', '套牌中的基本地'],
+    ['40 or more', '已满 40 张'],
+    ['Mainboard must be at least 40 cards', '主牌至少需要 40 张'],
+    ['Draft pool', '轮抽牌池'],
+    ['Sealed pool', '现开牌池'],
+    ['Mana curve', '法术力曲线'],
+    ['Colours', '颜色分布'],
+    ['Deck-building time has ended', '构筑倒计时已结束'],
+    ['time is up', '时间到'],
+    ['Submit deck', '提交套牌'],
+    ['Submitting…', '提交中…'],
+    ['Register deck', '登记套牌'],
+    ['Retry registration', '重试登记'],
+    ['Registering…', '登记中…'],
+    ['Save deck', '保存套牌'],
+    ['Saving…', '保存中…'],
+    ['Save to your decks', '保存到我的套牌库'],
+    ['Save deck to my library', '将此套牌保存到套牌库'],
+    ['Waiting for your opponent. The game starts as soon as they submit theirs.', '正在等待对手提交套牌，对方提交后将立刻开局。'],
+    ["Everyone's ready · starting", '全员就绪 · 即将开始'],
+    ['Other players ready', '其他玩家已就绪'],
+    ['Opponent ready', '对手已就绪'],
+    ['Other players editing…', '其他玩家构筑中…'],
+    ['Opponent editing…', '对手构筑中…'],
+
+    // --- Tournaments Detail View ---
+    ['Pairings', '对阵表'],
+    ['Standings', '排名榜'],
+    ['Bracket', '淘汰赛对阵'],
+    ['Top cut', '淘汰赛阶段'],
+    ['Decklists', '牌表'],
+    ['Points', '积分'],
+    [
+      "Standings in the order the server placed them: match points, then opponents' match-win percentage, then game-win percentage, then opponents' game-win percentage.",
+      '排名按服务器计算顺序排列：场分 → 对手场胜率 (OMW%) → 局胜率 (GW%) → 对手局胜率 (OGW%)。',
+    ],
+    [
+      "Ties break on OMW% (your opponents' match-win rate, not your own), then GW%, then OGW%; each opponent counts as at least 33%, and a bye is not an opponent.",
+      '同分依次比较 OMW%（对手场胜率）、GW%、OGW%；每位对手胜率保底按 33% 计，轮空不计为对手。',
+    ],
+    ['No results yet. Standings appear once the first round reports.', '暂无成绩，首轮结束后将生成排名。'],
+    ['Dropped', '已弃赛'],
+    ['Disqualified', '已取消资格'],
+    ['Result', '结果'],
+    ['Actions', '操作'],
+    ['Round to show', '查看轮次'],
+    ['This round has not been paired yet. Tables appear the moment the pairing lands.', '本轮尚未配对，配对完成后将立即显示桌次。'],
+    ['Repeat pairing', '重复对阵'],
+    ['Round running over time', '本轮已超时'],
+    ['You won', '你赢了'],
+    ['You lost', '你输了'],
+    ['Drawn', '平局'],
+    ['Intentional draw', '协议平局 (ID)'],
+    ['Intentional draw 0-0-3', '协议平局 0-0-3'],
+    ['Draw 0-0-1', '平局 0-0-1'],
+    ['Offer a draw', '提议平局'],
+    ['Record the draw', '确认登记平局'],
+    ['Correct a result', '修正结果'],
+    ['Corrected result', '已修正的结果'],
+    ['Custom count', '自定义比分'],
+    ['No result yet', '暂无结果'],
+    ['a double no-show', '双方均未到场'],
+    ['closed without a result', '无结果关闭'],
+    ['an intentional draw', '协议平局'],
+    ['Bye', '轮空'],
+    ['A bye.', '本轮轮空。'],
+    ['You have a bye this round.', '你本轮轮空。'],
+    ["It counts as a 2–0 win, three match points, and for nobody else's tiebreakers.", '计为 2–0 获胜并得 3 分，不计入其他玩家小分。'],
+    ['Give a bye', '给予轮空'],
+    ['Bye for', '轮空玩家'],
+    ['Drop from event', '退出比赛'],
+    ['Drop from event?', '确定退出本场赛事？'],
+    [
+      'You will not be paired again, and this cannot be undone. Your results stay, and your opponent this round is given the win.',
+      '退赛后将不再参与后续配对且不可撤销；已有成绩保留，本轮对手将判胜。',
+    ],
+    ['You dropped from the event.', '你已退出本场赛事。'],
+    ['Leave event', '离开赛事'],
+    ['You left the event.', '你已离开本场赛事。'],
+    ['Leave the waitlist', '退出候补名单'],
+    ['You left the waitlist.', '你已退出候补名单。'],
+    ['Drop disconnected players', '踢出掉线玩家'],
+    ['Check in', '签到'],
+    ['You are checked in.', '你已完成签到。'],
+    ['Check-in is open.', '签到已开放。'],
+    ['Not checked in at the start: dropped.', '开赛前未签到将被自动退赛。'],
+    ['The organizer will open check-in before the start.', '主办方将在开赛前开放签到。'],
+    ['Players not checked in at the start are dropped.', '开赛前未签到的玩家将被自动退赛。'],
+    ['Open check-in now', '立即开放签到'],
+    ['Checked in', '已签到'],
+    ['Checking in…', '签到中…'],
+    [
+      "Press I'm here when you are ready to play. The game starts once you both have; having this page open does not count.",
+      '准备好对战后请点击“我在”。双方确认后对局自动开始（仅打开页面不算签到）。',
+    ],
+    ['The check-in clock is stopped.', '签到倒计时已暂停。'],
+    ['The seat deadline has passed', '入座截止时间已过'],
+    ['Report a problem with this table', '反馈此桌问题'],
+    ['Report a problem with the event', '反馈此赛事问题'],
+    ['What kind of problem', '问题类型'],
+    ['Wrong result', '比分登记错误'],
+    ['Opponent not responding', '对手无响应'],
+    ['Technical problem', '技术故障'],
+    ['Conduct', '不当行为'],
+    ['Something else', '其他问题'],
+    ['Reports', '反馈列表'],
+    ['Elimination bracket', '单淘汰对阵图'],
+    ['Swiss', '瑞士轮'],
+    ['Round robin', '循环赛'],
+    ['The bracket is drawn from every player when the event starts.', '淘汰赛对阵图将在赛事开始时自动生成。'],
+    ['To be decided', '待定'],
+    ['Champion', '冠军'],
+    ['Registration', '报名'],
+    ['Sign-ups open', '开放报名中'],
+    ['Joining…', '加入中…'],
+    ['Join late', '迟到补报'],
+    ['Entry code', '参赛邀请码'],
+    ['From the organizer, or in the link they shared.', '由主办方提供，或包含在分享链接中。'],
+    ['An entry code from the organizer.', '输入主办方提供的邀请码。'],
+    ['Entry code options', '邀请码选项'],
+    ['Make a new code', '重新生成邀请码'],
+    ['The old code and every link with it stop working.', '旧邀请码及对应链接将立即失效。'],
+    ['You are in.', '报名成功。'],
+    ['You are on the waitlist.', '你已进入候补名单。'],
+    ['Who can enter', '参赛权限'],
+
+    // --- Profile, 404, Connection & Invite Error Banners ---
+    ['The link may be old, or what it pointed to was deleted.', '该链接可能已过期，或指向的内容已被删除。'],
+    ['Rated matches', '排位场次'],
+    ['Record · win rate', '战绩 · 胜率'],
+    ['Win streak', '连胜'],
+    ['best', '最高'],
+    ['No ranked matches yet. Your record appears after your first rated match.', '暂无排位对局，完成首场排位后将显示战绩。'],
+    ["This player hasn't finished a ranked match yet.", '该玩家尚未完成任何排位对局。'],
+    ['Unranked', '未定级'],
+    ['on the ladder', '（天梯排名）'],
+    ['Peak', '历史最高'],
+    ['Recent matches', '近期对局'],
+    ['Tournament results', '赛事成绩'],
+    ['Pinned badges', '展示徽章'],
+    ['Earned badges', '已获徽章'],
+    ['Badges', '徽章'],
+    ['Administrator', '管理员'],
+    ['Friend request sent', '已发送好友请求'],
+    ['Message', '发消息'],
+    ['Remove friend', '删除好友'],
+    ['Block', '屏蔽'],
+    ['Report…', '举报…'],
+    [
+      'Connection interrupted — reconnecting… your seat is held for the grace period.',
+      '网络连接中断 — 正在重连… 保护期内将为你保留座位。',
+    ],
+    [
+      'Connection interrupted — reconnecting. Your seat is held for the grace period.',
+      '网络连接中断，正在重连。保护期内将为你保留座位。',
+    ],
+    ['— waiting for them to reconnect', '— 等待对方重连'],
+    ['— concedes in', '— 判负倒计时'],
+    [
+      'Your action could not reach this game. Refresh the page to reconnect, then try again.',
+      '你的操作未能送达服务器，请刷新页面重连后重试。',
+    ],
+    ['That action was not accepted. Please try again.', '该操作未被接受，请重试。'],
+    ['Connection restricted', '连接受限'],
+    ['That table is full', '该房间已满员'],
+    ['Every seat is taken.', '所有座位都已被占用。'],
+    ['No table matches that invite code', '未找到匹配此邀请码的房间'],
+    ['The code may be mistyped, or the table may have closed.', '邀请码可能有误，或该房间已关闭。'],
+    ['Lobby not found with that invite code', '未找到对应邀请码的房间'],
+    ['An invite code is 4 to 16 letters and digits, or the whole invite link.', '邀请码为 4~16 位字母数字，或直接粘贴完整邀请链接。'],
+    ['That table has already started', '该房间已开始游戏'],
+    ['Ask the host for a new invite link when they open the next one.', '请待房主开启下一局后获取新的邀请链接。'],
+    ['That is a practice table', '这是一个人机练习房间'],
+    ['The second seat belongs to a bot, so there is no room for a guest.', '另一个座位由 AI 占用，无法加入其他玩家。'],
+    ["You're still in another game", '你仍在另一局对战中'],
+    ['Finish or concede it, then open the invite link again.', '请先结束或投降当前对局，再重新打开邀请链接。'],
+    ['Could not join that table', '无法加入该房间'],
+    ['Something went wrong reaching the table.', '连接房间时出错。'],
+
     ['OK', '确定'],
     ['Close', '关闭'],
     ['Save', '保存'],
@@ -2976,7 +3270,65 @@
     ],
     [/^OPP TURN\s+T(\d+)$/i, (_, n) => `对手回合 T${n}`],
     [/^YOUR TURN\s+T(\d+)$/i, (_, n) => `你的回合 T${n}`],
-    [/^Pack (\d+)\s*·\s*Pick (\d+)$/, (_, a, b) => `第 ${a} 包 · 第 ${b} 抓`],
+    [/^Pack (\d+)\s*·\s*[Pp]ick (\d+)$/, (_, a, b) => `第 ${a} 包 · 第 ${b} 抓`],
+    [/^Pack (\d+) passes (left|right)$/i, (_, n, d) => `第 ${n} 包向${d.toLowerCase() === 'left' ? '左' : '右'}传包`],
+    [/^The table: (\d+) drafters,\s*(.+)$/i, (_, n, rest) => `本桌：${n} 人轮抽，${translateSubTerm(rest)}`],
+    [/^Sort pack:\s*(.+)$/, (_, s) => `排序补充包：${translateSubTerm(s)}`],
+    [/^(.+?) left to pick$/, (_, t) => `剩余选牌时间 ${t}`],
+    [/^Packs move within (.+)$/, (_, t) => `${t} 后自动传包`],
+    [
+      /^Still there\? Pick within (\d+) seconds or a bot takes your seat for the rest of the draft\.$/,
+      (_, n) => `还在吗？请在 ${n} 秒内选牌，否则本场轮抽余下部分将由 AI 接管。`,
+    ],
+    [/^Deck (\d+) \/ (\d+)$/, (_, a, b) => `套牌 ${a} / ${b}`],
+    [/^(\d+) more cards? to (\d+) or more$/, (_, n, m) => `还需 ${n} 张达到 ${m} 张以上`],
+    [/^(\d+) other spells?$/, (_, n) => `${n} 其他咒语`],
+    [/^(.+?) left to register$/, (_, t) => `剩余构筑提交时间 ${t}`],
+    [/^Ready (\d+) of (\d+)\.?$/, (_, a, b) => `已就绪 ${a} / ${b}。`],
+    [/^Waiting for (.+)$/, (_, p) => `等待 ${p}`],
+    [/^One fewer (Plains|Island|Swamp|Mountain|Forest)$/, (_, l) => `减少 1 张${translateBasicLand(l)}`],
+    [/^One more (Plains|Island|Swamp|Mountain|Forest)$/, (_, l) => `增加 1 张${translateBasicLand(l)}`],
+    [/^(Plains|Island|Swamp|Mountain|Forest) in your deck$/, (_, l) => `套牌中的${translateBasicLand(l)}`],
+    [/^(Set|Remove) stop on (.+?)\s*—\s*(your turn|opponent's turn)$/i, (_, act, ph, who) =>
+      `${act.toLowerCase() === 'set' ? '设置' : '取消'}${who.toLowerCase() === 'your turn' ? '你的回合' : '对手回合'}「${translateSubTerm(ph)}」停顿`],
+    [/^Current phase:\s*(.+)$/, (_, ph) => `当前阶段：${translateSubTerm(ph)}`],
+    [/^Stops at (.+)$/, (_, ph) => `${translateSubTerm(ph)} 停顿设置`],
+    [
+      /^(.+?)\s*—\s*tap for stops, or swipe up for an opponent-turn stop, down for a your-turn stop$/,
+      (_, ph) => `${translateSubTerm(ph)} — 点击设置停顿，上滑设对手回合停顿、下滑设自己回合停顿`,
+    ],
+    [/^(.+?)\s*\(([^,()]+),\s*Esc to cancel\)$/, (_, lbl, k) => `${translateSubTerm(lbl)}（${k}，Esc 取消）`],
+    [/^Undo last action \((.+?)\)$/, (_, k) => `撤销上一步操作 (${k})`],
+    [
+      /^Take back the whole action you are in the middle of, including anything already paid \((.+?)\)$/,
+      (_, k) => `撤回当前正在进行的完整操作（含已付费用）(${k})`,
+    ],
+    [/^Attack with all eligible creatures at (.+)$/, (_, t) => `所有可攻击生物全军进攻 ${t}`],
+    [/^Hide prompt to peek at the board\s*—\s*(.+)$/, (_, k) => `隐藏提示查看牌桌 — ${k}`],
+    [/^Round (\d+) of (\d+)$/, (_, a, b) => `第 ${a} / ${b} 轮`],
+    [/^Round (\d+)$/, (_, n) => `第 ${n} 轮`],
+    [/^Top cut,\s*round (\d+)$/i, (_, n) => `淘汰赛 · 第 ${n} 轮`],
+    [/^Top cut\s*·\s*Round (\d+)$/i, (_, n) => `淘汰赛 · 第 ${n} 轮`],
+    [/^Round of (\d+)$/, (_, n) => `${n} 强赛`],
+    [/^Top (\d+)$/, (_, n) => `${n} 强`],
+    [/^Table (\d+)\s*·\s*bye$/i, (_, n) => `第 ${n} 桌 · 轮空`],
+    [/^Table (\d+)$/, (_, n) => `第 ${n} 桌`],
+    [/^(\d+) tables? still playing$/, (_, n) => `还有 ${n} 桌正在进行`],
+    [/^Round (\d+): you have a bye$/, (_, n) => `第 ${n} 轮：你本轮轮空`],
+    [/^You offered a draw\. Waiting for (.+?)\.$/, (_, p) => `你已提议平局，等待 ${p} 回复。`],
+    [/^(.+?) offers an intentional draw\.$/, (_, p) => `${p} 提议协议平局。`],
+    [/^Disqualify (.+)$/, (_, p) => `取消 ${p} 资格`],
+    [/^Check-in opens (.+?)\.$/, (_, t) => `签到开放时间：${t}。`],
+    [/^(\d+:\d+) to take your seat$/, (_, t) => `剩余入座时间 ${t}`],
+    [/^OMW (\d+(?:\.\d+)?)%\s*·\s*GW (\d+(?:\.\d+)?)%\s*·\s*OGW (\d+(?:\.\d+)?)%$/, (_, a, b, c) => `对手场胜 ${a}% · 局胜 ${b}% · 对手局胜 ${c}%`],
+    [/^·\s*(.+?)\s+on (\d+) points$/, (_, pl, pt) => `· 第 ${pl} 名（${pt} 分）`],
+    [/^Last (\d+)$/, (_, n) => `近 ${n} 场`],
+    [/^Joined (.+)$/, (_, d) => `注册于 ${d}`],
+    [/^Last seen (.+)$/, (_, d) => `上次在线 ${d}`],
+    [/^No page at (.+)$/, (_, p) => `页面不存在：${p}`],
+    [/^(.+?) lost connection\. Waiting for them to reconnect\.$/, (_, p) => `${p} 已断线，正在等待对方重连。`],
+    [/^(.+?) lost connection\. Their seat concedes if they do not return\.$/, (_, p) => `${p} 已断线，超时未归将自动判负。`],
+    [/^(.+?) lost connection$/, (_, p) => `${p} 已断线`],
     [/^(\d+)s ago$/, (_, n) => `${n} 秒前`],
     [/^(\d+)m ago$/, (_, n) => `${n} 分钟前`],
     [/^(\d+)h ago$/, (_, n) => `${n} 小时前`],
@@ -3088,6 +3440,58 @@
     [/^Won by (.+)$/, (_, p) => `冠军：${p}`],
     [/^(.+?) is now (.+)\.$/, (_, d, fmt) => `${d} 已设为 ${translateSubTerm(fmt)}。`],
   ];
+
+  const BASIC_LAND_MAP = {
+    Plains: '平原',
+    Island: '海岛',
+    Swamp: '沼泽',
+    Mountain: '山脉',
+    Forest: '树林',
+  };
+
+  function translateBasicLand(name) {
+    return BASIC_LAND_MAP[name] || name;
+  }
+
+  function translatePageTitle(title) {
+    if (!title) return null;
+    const hasDot = title.startsWith('● ');
+    const core = hasDot ? title.slice(2) : title;
+    let zh = null;
+    if (core === 'Endstep: a fast browser client for constructed, cube draft, sealed, and multiplayer pods') {
+      zh = 'Endstep：网页万智牌构筑 / 轮抽 / 现开 / 多人对战平台';
+    } else if (core === 'Game · Endstep') {
+      zh = '对局中 · Endstep';
+    } else if (core === 'Your move — Endstep') {
+      zh = '轮到你了 — Endstep';
+    } else {
+      const mVs = core.match(/^vs (.+?) · Endstep$/);
+      if (mVs) zh = `对阵 ${mVs[1]} · Endstep`;
+    }
+    if (!zh) return null;
+    return hasDot ? `● ${zh}` : zh;
+  }
+
+  let origPageTitle = '';
+  let appliedPageTitle = '';
+
+  function syncPageTitle() {
+    const cur = document.title || '';
+    if (!settings.translateUI) {
+      if (appliedPageTitle && cur === appliedPageTitle && origPageTitle) {
+        document.title = origPageTitle;
+      }
+      appliedPageTitle = '';
+      return;
+    }
+    if (cur === appliedPageTitle) return;
+    const zh = translatePageTitle(cur);
+    if (zh && zh !== cur) {
+      origPageTitle = cur;
+      appliedPageTitle = zh;
+      document.title = zh;
+    }
+  }
 
   // =========================================================================
   // 9b. Original Forge Rules-Engine Prompt Translator
@@ -4077,8 +4481,301 @@
     }
   }
 
+  // =========================================================================
+  // 9d. Stack Ability Chinese Reference ([data-testid="ability-body"])
+  // =========================================================================
+  function scanStackAbilityBodies() {
+    if (!document.body) return;
+    const bodies = document.querySelectorAll('[data-testid="ability-body"]');
+    for (const body of bodies) {
+      const existingRef =
+        body.nextElementSibling && body.nextElementSibling.classList.contains('mtgch-zh-ability-ref')
+          ? body.nextElementSibling
+          : null;
+
+      if (!settings.translateUI || isAltPeeking) {
+        if (existingRef) existingRef.style.display = 'none';
+        continue;
+      }
+
+      const stackItem = body.closest('[data-stack-item-kind], [data-stack-item-id]') || body.parentElement;
+      if (!stackItem) continue;
+
+      let key = '';
+      let side = 'front';
+      const img = stackItem.querySelector('img[data-mtgch-key]');
+      if (img && img.dataset.mtgchKey) {
+        key = img.dataset.mtgchKey;
+        side = img.dataset.mtgchSide || 'front';
+      } else {
+        const previewName = (stackItem.getAttribute('data-stack-item-preview') || '').trim();
+        if (previewName) {
+          key = `nm:${previewName.toLowerCase()}`;
+          if (!keyMetaMap.has(key)) {
+            keyMetaMap.set(key, {
+              kind: 'nm',
+              key,
+              id: '',
+              side: 'front',
+              size: 'normal',
+              set: '',
+              cn: '',
+              name: previewName,
+            });
+          }
+        }
+      }
+      if (!key) continue;
+
+      const rec = memCache.get(key);
+      if (!isRecordFresh(rec)) {
+        const meta = keyMetaMap.get(key);
+        if (meta) enqueueLookup(meta, true);
+        continue;
+      }
+
+      const effectiveSide = side === 'back' || rec.defaultSide === 'back' ? 'back' : 'front';
+      const faceText = effectiveSide === 'back' ? rec.face1Text || rec.face0Text : rec.face0Text;
+      if (!faceText || !faceText.oracleHtml) {
+        if (existingRef) existingRef.style.display = 'none';
+        continue;
+      }
+
+      const sig = `${key}:${effectiveSide}`;
+      if (existingRef && existingRef.dataset.mtgchAbilitySig === sig) {
+        existingRef.style.display = '';
+        continue;
+      }
+
+      const refEl = existingRef || document.createElement('div');
+      if (!existingRef) {
+        refEl.className = 'mtgch-zh-ability-ref';
+        refEl.setAttribute('translate', 'no');
+        refEl.style.cssText =
+          'margin:4px 8px 6px;padding:4px 8px;border-left:2px solid rgba(212,175,55,0.65);background:rgba(255,255,255,0.04);border-radius:0 4px 4px 0;font-size:11.5px;line-height:1.45;color:rgba(240,235,220,0.92);';
+        body.insertAdjacentElement('afterend', refEl);
+      }
+      refEl.replaceChildren(buildOracleFragmentFromMtgchHtml(faceText.oracleHtml));
+      refEl.dataset.mtgchAbilitySig = sig;
+      refEl.style.display = '';
+    }
+  }
+
+  // =========================================================================
+  // 9e. Deck Builder Chinese Card Search Helper (input.es-cn-input)
+  // =========================================================================
+  const nativeInputValSetter = Object.getOwnPropertyDescriptor(pageWin.HTMLInputElement.prototype, 'value')?.set;
+  let zhSearchPopup = null;
+  let zhSearchTimer = null;
+  let zhSearchSeq = 0;
+  let zhActiveInput = null;
+  let zhSearchItems = [];
+  let zhHighlightIdx = -1;
+
+  function ensureZhSearchPopup() {
+    if (zhSearchPopup && zhSearchPopup.isConnected) return zhSearchPopup;
+    zhSearchPopup = document.createElement('div');
+    zhSearchPopup.id = 'endstep-mtgch-zh-search-popup';
+    zhSearchPopup.setAttribute('translate', 'no');
+    zhSearchPopup.style.cssText =
+      'position:fixed;display:none;z-index:2147483645;max-height:320px;overflow-y:auto;border-radius:8px;border:1px solid rgba(255,255,255,0.18);background:rgba(17,21,30,0.98);color:#f3f4f6;box-shadow:0 10px 28px rgba(0,0,0,0.55);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:12px;';
+    document.body.appendChild(zhSearchPopup);
+    return zhSearchPopup;
+  }
+
+  function hideZhSearchPopup() {
+    if (zhSearchPopup) zhSearchPopup.style.display = 'none';
+    zhSearchItems = [];
+    zhHighlightIdx = -1;
+  }
+
+  function positionZhSearchPopup(input) {
+    if (!zhSearchPopup || !input) return;
+    const rect = input.getBoundingClientRect();
+    zhSearchPopup.style.left = `${Math.max(8, rect.left)}px`;
+    zhSearchPopup.style.top = `${rect.bottom + 4}px`;
+    zhSearchPopup.style.width = `${Math.max(260, rect.width)}px`;
+  }
+
+  function applyZhSearchPick(item) {
+    if (!zhActiveInput || !item) return;
+    const raw = zhActiveInput.value || '';
+    const qtyMatch = raw.match(/^\s*(\d+x?\s+)/i);
+    const prefix = qtyMatch ? qtyMatch[1] : '';
+    const enVal = `${prefix}${item.enName}`;
+
+    if (nativeInputValSetter) {
+      nativeInputValSetter.call(zhActiveInput, enVal);
+    } else {
+      zhActiveInput.value = enVal;
+    }
+    zhActiveInput.dispatchEvent(new Event('input', { bubbles: true }));
+    zhActiveInput.focus();
+    hideZhSearchPopup();
+  }
+
+  function renderZhSearchItems(items, statusText) {
+    const popup = ensureZhSearchPopup();
+    if (!zhActiveInput) return;
+    positionZhSearchPopup(zhActiveInput);
+    popup.replaceChildren();
+
+    const header = document.createElement('div');
+    header.style.cssText =
+      'padding:5px 10px;font-size:11px;color:#94a3b8;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;justify-content:space-between;';
+    header.textContent = statusText || 'MTGCH 中文搜牌（点击填入英文名）';
+    popup.appendChild(header);
+
+    zhSearchItems = items;
+    zhHighlightIdx = items.length > 0 ? 0 : -1;
+
+    if (!items.length) {
+      if (!statusText) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'padding:10px;color:#94a3b8;text-align:center;';
+        empty.textContent = '未找到匹配中文单卡';
+        popup.appendChild(empty);
+      }
+      popup.style.display = 'block';
+      return;
+    }
+
+    items.forEach((item, idx) => {
+      const row = document.createElement('div');
+      row.dataset.idx = String(idx);
+      row.style.cssText =
+        'padding:7px 10px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid rgba(255,255,255,0.05);';
+      if (idx === zhHighlightIdx) row.style.background = 'rgba(52,211,153,0.16)';
+
+      const left = document.createElement('div');
+      left.style.cssText = 'min-width:0;flex:1;';
+      const zhEl = document.createElement('div');
+      zhEl.style.cssText = 'font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+      zhEl.textContent = item.zhName;
+      const enEl = document.createElement('div');
+      enEl.style.cssText = 'font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+      enEl.textContent = item.enName;
+      left.appendChild(zhEl);
+      left.appendChild(enEl);
+
+      const right = document.createElement('span');
+      right.style.cssText = 'font-size:10px;color:#cbd5e1;opacity:0.75;flex-shrink:0;';
+      right.textContent = item.typeLine || '';
+
+      row.appendChild(left);
+      row.appendChild(right);
+
+      row.addEventListener('mouseenter', () => {
+        zhHighlightIdx = idx;
+        updateZhSearchHighlight();
+      });
+      row.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        applyZhSearchPick(item);
+      });
+      popup.appendChild(row);
+    });
+
+    popup.style.display = 'block';
+  }
+
+  function updateZhSearchHighlight() {
+    if (!zhSearchPopup) return;
+    const rows = zhSearchPopup.querySelectorAll('div[data-idx]');
+    for (const r of rows) {
+      r.style.background = Number(r.dataset.idx) === zhHighlightIdx ? 'rgba(52,211,153,0.16)' : '';
+    }
+  }
+
+  async function runZhCardSearch(query) {
+    const seq = ++zhSearchSeq;
+    renderZhSearchItems([], '正在搜索 MTGCH 中文卡库…');
+    try {
+      const url = `${API_BASE}/result?q=${encodeURIComponent(query)}&unique=oracle_id&prefer=default,chinese&view=1&page_size=8`;
+      const res = await pacedGetJson(url, 95);
+      if (seq !== zhSearchSeq) return;
+      if (res.status !== 200 || !res.data || !Array.isArray(res.data.items)) {
+        renderZhSearchItems([], '搜索失败，请稍后重试');
+        return;
+      }
+      const list = [];
+      const seen = new Set();
+      for (const it of res.data.items) {
+        if (!it || !it.name) continue;
+        const f1Name = Array.isArray(it.other_faces) && it.other_faces[0]?.name ? it.other_faces[0].name : '';
+        const enName = f1Name && f1Name !== it.name ? `${it.name} // ${f1Name}` : it.name;
+        if (seen.has(enName)) continue;
+        seen.add(enName);
+        const f1Zh = Array.isArray(it.other_faces) && it.other_faces[0] ? it.other_faces[0].name_atomic || it.other_faces[0].name_zhs || '' : '';
+        const f0Zh = it.name_atomic || it.name_zhs || it.name;
+        const zhName = f1Zh && f1Zh !== f0Zh ? `${f0Zh} // ${f1Zh}` : f0Zh;
+        list.push({
+          enName,
+          zhName,
+          typeLine: (it.type_line_atomic || it.type_line_zhs || '').split('～')[0].trim(),
+        });
+      }
+      renderZhSearchItems(list, '');
+    } catch (_) {
+      if (seq === zhSearchSeq) renderZhSearchItems([], '搜索出错');
+    }
+  }
+
+  function bindDeckChineseSearchInputs() {
+    if (!document.body || !settings.zhCardSearch) return;
+    const inputs = document.querySelectorAll('input.es-cn-input');
+    for (const input of inputs) {
+      if (input.dataset.mtgchZhSearchBound === '1') continue;
+      input.dataset.mtgchZhSearchBound = '1';
+
+      input.addEventListener('input', () => {
+        if (!settings.zhCardSearch) {
+          hideZhSearchPopup();
+          return;
+        }
+        zhActiveInput = input;
+        const raw = (input.value || '').replace(/^\s*\d+x?\s+/i, '').trim();
+        if (!raw || !/[\u4e00-\u9fff]/.test(raw)) {
+          hideZhSearchPopup();
+          return;
+        }
+        clearTimeout(zhSearchTimer);
+        zhSearchTimer = setTimeout(() => runZhCardSearch(raw), 240);
+      });
+
+      input.addEventListener(
+        'keydown',
+        (e) => {
+          if (!zhSearchPopup || zhSearchPopup.style.display === 'none' || zhSearchItems.length === 0) return;
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            zhHighlightIdx = (zhHighlightIdx + 1) % zhSearchItems.length;
+            updateZhSearchHighlight();
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            zhHighlightIdx = (zhHighlightIdx - 1 + zhSearchItems.length) % zhSearchItems.length;
+            updateZhSearchHighlight();
+          } else if (e.key === 'Enter' && zhHighlightIdx >= 0) {
+            e.preventDefault();
+            e.stopPropagation();
+            applyZhSearchPick(zhSearchItems[zhHighlightIdx]);
+          } else if (e.key === 'Escape') {
+            hideZhSearchPopup();
+          }
+        },
+        true
+      );
+
+      input.addEventListener('blur', () => {
+        setTimeout(hideZhSearchPopup, 180);
+      });
+    }
+  }
+
   function translateUiSubtree(root) {
     if (!root) return;
+    syncPageTitle();
+    bindDeckChineseSearchInputs();
     if (root.nodeType === Node.TEXT_NODE) {
       processTextNode(root);
       return;
@@ -4088,6 +4785,7 @@
       scanAllCardDetailDialogs();
       scanAllGameLogs();
       scanInGameCardNameTriggers();
+      scanStackAbilityBodies();
       return;
     }
 
@@ -4105,6 +4803,7 @@
     scanAllCardDetailDialogs();
     scanAllGameLogs();
     scanInGameCardNameTriggers();
+    scanStackAbilityBodies();
   }
 
   const pendingUiRoots = new Set();
@@ -4210,6 +4909,7 @@
             scanAllCardDetailDialogs();
             scanAllGameLogs();
             scanInGameCardNameTriggers();
+            scanStackAbilityBodies();
             updateUIStats();
           }
         }
@@ -4224,6 +4924,7 @@
       scanAllCardDetailDialogs();
       scanAllGameLogs();
       scanInGameCardNameTriggers();
+      scanStackAbilityBodies();
       updateUIStats();
     };
 
@@ -4351,6 +5052,11 @@
           </div>
 
           <div class="row">
+            <label for="opt-zh-search" title="在构筑页搜牌框输入中文时，自动调用 MTGCH 提示候选并填入英文名">构筑页中文搜牌辅助</label>
+            <input type="checkbox" id="opt-zh-search" />
+          </div>
+
+          <div class="row">
             <label for="opt-enabled">启用中文卡图替换</label>
             <input type="checkbox" id="opt-enabled" />
           </div>
@@ -4404,6 +5110,7 @@
     const panel = $('panel');
     const fab = $('fab');
     const optUI = $('opt-ui');
+    const optZhSearch = $('opt-zh-search');
     const optEnabled = $('opt-enabled');
     const optMirror = $('opt-mirror');
     const optFallback = $('opt-fallback');
@@ -4411,6 +5118,7 @@
     const optAlt = $('opt-alt');
 
     optUI.checked = settings.translateUI;
+    optZhSearch.checked = settings.zhCardSearch;
     optEnabled.checked = settings.enabled;
     optMirror.checked = settings.mirrorFallback;
     optFallback.checked = settings.allowFallback;
@@ -4425,6 +5133,12 @@
     optUI.addEventListener('change', () => {
       saveSettings({ translateUI: optUI.checked });
       translateUiSubtree(document.body);
+    });
+
+    optZhSearch.addEventListener('change', () => {
+      saveSettings({ zhCardSearch: optZhSearch.checked });
+      if (!settings.zhCardSearch) hideZhSearchPopup();
+      else bindDeckChineseSearchInputs();
     });
 
     optEnabled.addEventListener('change', () => {
@@ -4549,6 +5263,7 @@
     });
 
     scanAllImages();
+    bindDeckChineseSearchInputs();
     if (settings.translateUI) translateUiSubtree(document.body);
     startSafetySweep();
   }
