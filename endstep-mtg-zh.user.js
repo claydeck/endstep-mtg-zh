@@ -1551,6 +1551,7 @@
       }
       if (settings.translateUI) {
         scanAllCardDetailDialogs();
+        scanAllGameLogs();
       }
     }
     recountReplaced();
@@ -1713,6 +1714,17 @@
     '.es-dl-type',
     '.es-dl-cost',
     '.gl-card-name',
+    '.gl-card-name-static',
+    '.gl-line',
+    '.gl-turn',
+    '.gl-phase',
+    '.gl-detail',
+    '.es-ct-o',
+    '.es-ct-tl',
+    '.es-cs-tl',
+    '.es-cs-h1',
+    '.es-ct-fh',
+    '.mtgch-zh-oracle',
     '.ability-body',
     '[data-testid="chat-messages"] .body-serif',
     '.es-tbl-chat .body-serif',
@@ -1993,6 +2005,28 @@
     ['Would you like to play or draw?', '要选先手还是后手？'],
     ['Passing left', '向左传包'],
     ['Passing right', '向右传包'],
+    ['Even', '偶数'],
+    ['Odd', '奇数'],
+    ['Heads', '正面'],
+    ['Tails', '反面'],
+    ['Khans', '可汗'],
+    ['Dragons', '龙王'],
+    ['Friends', '好友'],
+    ['Foes', '敌手'],
+    ['Would you like to mulligan?', '是否调度？'],
+    ['Choose a basic land type', '选择一种基本地类别'],
+    ['Choose a card name', '说出一个牌名'],
+    ['Choose even or odd', '选择奇数或偶数'],
+    ['Choose heads or tails', '选择正面或反面'],
+    ['Choose Khans or Dragons', '选择可汗或龙王'],
+    ['Choose Friends or Foes', '选择友人或敌手'],
+    ['Choose an ability to activate', '选择要起动的异能'],
+    ['Choose a replacement effect to apply', '选择要生效的替代性效应'],
+    ['Choose a trigger to put on the stack', '选择要放进堆叠的触发式异能'],
+    ['Order triggers to put on the stack', '排列触发式异能进堆叠的顺序'],
+    ['Choose mana color', '选择法术力颜色'],
+    ['Choose a color of mana to add', '选择要产出的法术力颜色'],
+    ['Enter the battlefield tapped?', '是否横置进场？'],
     ['Go', '前往'],
     ['Still in a game', '你仍在另一局对战中'],
     ["You're still in another game. Concede it to start a new one?", '你还有未结束的对局，是否投降并开始新对局？'],
@@ -3026,6 +3060,187 @@
     [/^(.+?) is now (.+)\.$/, (_, d, fmt) => `${d} 已设为 ${translateSubTerm(fmt)}。`],
   ];
 
+  // =========================================================================
+  // 9b. Original Forge Rules-Engine Prompt Translator
+  // =========================================================================
+  const FORGE_NOUN_MAP = {
+    card: '牌',
+    cards: '牌',
+    creature: '生物',
+    creatures: '生物',
+    land: '地',
+    lands: '地',
+    'basic land': '基本地',
+    'basic lands': '基本地',
+    artifact: '神器',
+    artifacts: '神器',
+    enchantment: '结界',
+    enchantments: '结界',
+    planeswalker: '鹏洛客',
+    planeswalkers: '鹏洛客',
+    battle: '战役',
+    battles: '战役',
+    instant: '瞬间',
+    instants: '瞬间',
+    sorcery: '法术',
+    sorceries: '法术',
+    permanent: '永久物',
+    permanents: '永久物',
+    'nonland permanent': '非地永久物',
+    'nonland permanents': '非地永久物',
+    'noncreature spell': '非生物咒语',
+    spell: '咒语',
+    spells: '咒语',
+    token: '衍生物',
+    tokens: '衍生物',
+    player: '牌手',
+    opponent: '对手',
+    target: '目标',
+    targets: '目标',
+  };
+
+  function translateForgeNounPhrase(raw) {
+    let s = (raw || '').trim();
+    if (!s) return s;
+
+    let prefix = '';
+    const mUpTo = s.match(/^up to (\d+)\s+(.+)$/i);
+    if (mUpTo) {
+      prefix = `至多 ${mUpTo[1]} 个/张`;
+      s = mUpTo[2];
+    } else if (/^any number of\s+/i.test(s)) {
+      prefix = '任意数量的';
+      s = s.replace(/^any number of\s+/i, '');
+    } else if (/^(\d+)\s+/.test(s)) {
+      const mNum = s.match(/^(\d+)\s+(.+)$/);
+      prefix = `${mNum[1]} 个/张`;
+      s = mNum[2];
+    } else if (/^(?:a|an|another|one)\s+/i.test(s)) {
+      prefix = /^another\s+/i.test(s) ? '另一个' : '1 个/张';
+      s = s.replace(/^(?:a|an|another|one)\s+/i, '');
+    }
+
+    const mods = [];
+    if (/\byou control\b/i.test(s)) {
+      mods.push('由你操控的');
+      s = s.replace(/\s*\byou control\b/i, '');
+    }
+    if (/\ban opponent controls\b/i.test(s)) {
+      mods.push('对手操控的');
+      s = s.replace(/\s*\ban opponent controls\b/i, '');
+    }
+    if (/\bin your graveyard\b/i.test(s)) {
+      mods.push('你坟墓场中的');
+      s = s.replace(/\s*\bin your graveyard\b/i, '');
+    }
+    if (/\bfrom your graveyard\b/i.test(s)) {
+      mods.push('你坟墓场中的');
+      s = s.replace(/\s*\bfrom your graveyard\b/i, '');
+    }
+    if (/\bin your hand\b/i.test(s)) {
+      mods.push('你手牌中的');
+      s = s.replace(/\s*\bin your hand\b/i, '');
+    }
+    if (/\bfrom your hand\b/i.test(s)) {
+      mods.push('你手牌中的');
+      s = s.replace(/\s*\bfrom your hand\b/i, '');
+    }
+    if (/\bfrom your library\b/i.test(s)) {
+      mods.push('你牌库中的');
+      s = s.replace(/\s*\bfrom your library\b/i, '');
+    }
+    if (/\buntapped\b/i.test(s)) {
+      mods.push('未横置的');
+      s = s.replace(/\buntapped\s*/i, '');
+    }
+    if (/\btapped\b/i.test(s)) {
+      mods.push('已横置的');
+      s = s.replace(/\btapped\s*/i, '');
+    }
+    if (/\battacking\b/i.test(s)) {
+      mods.push('正在攻击的');
+      s = s.replace(/\battacking\s*/i, '');
+    }
+    if (/\bblocking\b/i.test(s)) {
+      mods.push('正在阻挡的');
+      s = s.replace(/\bblocking\s*/i, '');
+    }
+
+    const core = s.trim();
+    const mapped = FORGE_NOUN_MAP[core.toLowerCase()] || core;
+    return `${prefix}${mods.join('')}${mapped}`;
+  }
+
+  const FORGE_PROMPT_RULES = [
+    [/^(?:Select|Choose) (.+?) to discard\.?$/i, (_, x) => `选择弃掉${translateForgeNounPhrase(x)}。`],
+    [/^(?:Select|Choose) (.+?) to sacrifice\.?$/i, (_, x) => `选择牺牲${translateForgeNounPhrase(x)}。`],
+    [/^(?:Select|Choose) (.+?) to exile\.?$/i, (_, x) => `选择放逐${translateForgeNounPhrase(x)}。`],
+    [/^(?:Select|Choose) (.+?) to reveal\.?$/i, (_, x) => `选择展示${translateForgeNounPhrase(x)}。`],
+    [/^(?:Select|Choose) (.+?) to destroy\.?$/i, (_, x) => `选择消灭${translateForgeNounPhrase(x)}。`],
+    [/^(?:Select|Choose) (.+?) to counter\.?$/i, (_, x) => `选择反击${translateForgeNounPhrase(x)}。`],
+    [/^(?:Select|Choose) (.+?) to tap\.?$/i, (_, x) => `选择横置${translateForgeNounPhrase(x)}。`],
+    [/^(?:Select|Choose) (.+?) to untap\.?$/i, (_, x) => `选择重置${translateForgeNounPhrase(x)}。`],
+    [
+      /^(?:Select|Choose) (.+?) to return to (?:your|its owner's) hand\.?$/i,
+      (_, x) => `选择移回手牌：${translateForgeNounPhrase(x)}。`,
+    ],
+    [
+      /^(?:Select|Choose) (.+?) to put onto the battlefield( tapped)?\.?$/i,
+      (_, x, tap) => `选择放进战场${tap ? '（横置）' : ''}：${translateForgeNounPhrase(x)}。`,
+    ],
+    [/^(?:Select|Choose) (.+?) to put into your hand\.?$/i, (_, x) => `选择置于你手上：${translateForgeNounPhrase(x)}。`],
+    [
+      /^(?:Select|Choose) (.+?) to put into your graveyard\.?$/i,
+      (_, x) => `选择置入你坟墓场：${translateForgeNounPhrase(x)}。`,
+    ],
+    [
+      /^(?:Select|Choose) (.+?) to put on (?:the )?top of your library\.?$/i,
+      (_, x) => `选择置于你牌库顶：${translateForgeNounPhrase(x)}。`,
+    ],
+    [
+      /^(?:Select|Choose) (.+?) to put on (?:the )?bottom of your library\.?$/i,
+      (_, x) => `选择置于你牌库底：${translateForgeNounPhrase(x)}。`,
+    ],
+    [
+      /^(?:Select|Choose) (.+?) to cast( without paying (?:its|their) mana cost)?\.?$/i,
+      (_, x, free) => `选择施放${free ? '（免付法术力费用）' : ''}：${translateForgeNounPhrase(x)}。`,
+    ],
+    [/^(?:Select|Choose) (?:a )?target for (.+?)\.?$/i, (_, x) => `为 ${x} 选择目标。`],
+    [/^Select target (.+?)\.?$/i, (_, x) => `选择目标：${translateForgeNounPhrase(x)}。`],
+    [/^Choose (\d+) modes?(?: for (.+?))?\.?$/i, (_, n, c) => (c ? `为 ${c} 选择 ${n} 项模式。` : `选择 ${n} 项模式。`)],
+    [/^Choose a mode(?: for (.+?))?\.?$/i, (_, c) => (c ? `为 ${c} 选择一项模式。` : '选择一项模式。')],
+    [/^Choose how to pay (.+?)\.?$/i, (_, c) => `选择如何支付 ${c}。`],
+    [/^Choose a creature to block (.+?)\.?$/i, (_, c) => `选择要阻挡 ${c} 的生物。`],
+    [/^Choose which creature (.+?) blocks\.?$/i, (_, c) => `选择 ${c} 要阻挡的生物。`],
+    [
+      /^Assign (\d+) (?:combat )?damage(?: from (.+?))?\.?$/i,
+      (_, n, src) => (src ? `分配来自 ${src} 的 ${n} 点战斗伤害。` : `分配 ${n} 点战斗伤害。`),
+    ],
+    [/^Pay 2 life to have (.+?) enter(?: the battlefield)? untapped\?$/i, (_, c) => `是否支付 2 点生命让 ${c} 未横置进场？`],
+    [/^Have (.+?) enter(?: the battlefield)? tapped\?$/i, (_, c) => `是否让 ${c} 横置进场？`],
+    [/^Reveal (.+?) from your hand\?$/i, (_, x) => `是否从你手牌展示${translateForgeNounPhrase(x)}？`],
+    [/^Pay (.+?) to (.+?)\?$/i, (_, cost, act) => `是否支付 ${cost} 以 ${act}？`],
+    [/^Sacrifice (.+?)\?$/i, (_, x) => `是否牺牲${translateForgeNounPhrase(x)}？`],
+    [/^Discard (.+?)\?$/i, (_, x) => `是否弃掉${translateForgeNounPhrase(x)}？`],
+    [/^Exile (.+?)\?$/i, (_, x) => `是否放逐${translateForgeNounPhrase(x)}？`],
+    [/^Tap (.+?)\?$/i, (_, x) => `是否横置${translateForgeNounPhrase(x)}？`],
+    [/^Untap (.+?)\?$/i, (_, x) => `是否重置${translateForgeNounPhrase(x)}？`],
+    [/^Cast (.+?)\?$/i, (_, x) => `是否施放 ${x}？`],
+    [/^Play (.+?)\?$/i, (_, x) => `是否使用 ${x}？`],
+    [/^Activate (.+?)\?$/i, (_, x) => `是否起动 ${x}？`],
+    [/^Return (.+?) to your hand\?$/i, (_, x) => `是否将 ${x} 移回你手上？`],
+    [/^Put (.+?) onto the battlefield\?$/i, (_, x) => `是否将 ${x} 放进战场？`],
+    [/^Put (.+?) into your hand\?$/i, (_, x) => `是否将 ${x} 置于你手上？`],
+    [/^Put (.+?) into your graveyard\?$/i, (_, x) => `是否将 ${x} 置入你坟墓场？`],
+    [/^Put (.+?) on top of your library\?$/i, (_, x) => `是否将 ${x} 置于你牌库顶？`],
+    [/^Put (.+?) on the bottom of your library\?$/i, (_, x) => `是否将 ${x} 置于你牌库底？`],
+    [/^Keep (.+?) on top of your library\?$/i, (_, x) => `是否将 ${x} 留在你牌库顶？`],
+    [/^Search your library for (.+?)\.?$/i, (_, x) => `从你的牌库中搜寻${translateForgeNounPhrase(x)}。`],
+    [/^(?:Would you like to|Do you want to|May) draw a card\?$/i, () => '是否抓一张牌？'],
+    [/^(?:Would you like to|Do you want to|May) shuffle your library\?$/i, () => '是否洗你的牌库？'],
+    [/^(?:Would you like to|Do you want to) use (.+?)\?$/i, (_, x) => `是否使用 ${x}？`],
+  ];
+
   function translateUiString(raw) {
     if (!raw || typeof raw !== 'string') return null;
     const normalized = raw.replace(/\u2019/g, "'").replace(/\u00A0/g, ' ');
@@ -3046,6 +3261,12 @@
 
     for (let i = 0; i < UI_PATTERNS.length; i++) {
       const [re, fn] = UI_PATTERNS[i];
+      const m = normalized.match(re);
+      if (m) return fn(...m);
+    }
+
+    for (let i = 0; i < FORGE_PROMPT_RULES.length; i++) {
+      const [re, fn] = FORGE_PROMPT_RULES[i];
       const m = normalized.match(re);
       if (m) return fn(...m);
     }
@@ -3214,9 +3435,50 @@
     }
   }
 
+  function setLongestTextNodeInEl(container, el, text, savedMap) {
+    if (!el || !text) return;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let best = null;
+    let tn;
+    while ((tn = walker.nextNode())) {
+      if (!best || (tn.nodeValue || '').length > (best.nodeValue || '').length) best = tn;
+    }
+    if (!best) return;
+    const raw = best.nodeValue || '';
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === text) return;
+    const leading = raw.slice(0, raw.indexOf(trimmed));
+    const trailing = raw.slice(raw.indexOf(trimmed) + trimmed.length);
+    const nextVal = leading + text + trailing;
+    savedMap.set(best, { orig: raw, applied: nextVal });
+    best.nodeValue = nextVal;
+  }
+
+  function applyOracleOverlay(oracleEl, oracleHtml) {
+    const sib = oracleEl.nextElementSibling;
+    if (oracleHtml) {
+      let zhBox = sib && sib.classList && sib.classList.contains('mtgch-zh-oracle') ? sib : null;
+      if (!zhBox) {
+        zhBox = document.createElement('div');
+        zhBox.className = 'mtgch-zh-oracle';
+        zhBox.setAttribute('translate', 'no');
+        zhBox.style.cssText = 'font-size:inherit;color:inherit;white-space:normal;';
+        oracleEl.insertAdjacentElement('afterend', zhBox);
+      }
+      zhBox.replaceChildren(buildOracleFragmentFromMtgchHtml(oracleHtml));
+      zhBox.style.display = '';
+      oracleEl.style.display = 'none';
+      oracleEl.dataset.mtgchOrigHidden = '1';
+    } else if (oracleEl.dataset.mtgchOrigHidden === '1') {
+      oracleEl.style.display = '';
+      delete oracleEl.dataset.mtgchOrigHidden;
+      if (sib && sib.classList && sib.classList.contains('mtgch-zh-oracle')) sib.style.display = 'none';
+    }
+  }
+
   function translateCardDetailDialog(oracleEl) {
     if (!oracleEl || !oracleEl.isConnected) return;
-    const dialog = oracleEl.closest('[role="dialog"]');
+    const dialog = oracleEl.closest('[role="dialog"], [role="region"]') || oracleEl.parentElement;
     if (!dialog) return;
 
     if (!settings.translateUI || isAltPeeking) {
@@ -3225,19 +3487,31 @@
     }
 
     const img = dialog.querySelector('img[data-mtgch-key]') || dialog.querySelector('img[data-testid="card-img"]');
-    if (!img) return;
-    if (!img.dataset.mtgchKey) processImg(img);
-    const key = img.dataset.mtgchKey;
+    let key = '';
+    let side = 'front';
+    if (img) {
+      if (!img.dataset.mtgchKey) processImg(img);
+      key = img.dataset.mtgchKey || '';
+      side = img.dataset.mtgchSide || 'front';
+    }
+    if (!key) {
+      const label = (dialog.getAttribute('aria-label') || '').replace(/\s*(?:details|详情)\s*$/i, '').trim();
+      if (label) {
+        key = `nm:${label.toLowerCase()}`;
+        if (!keyMetaMap.has(key)) {
+          keyMetaMap.set(key, { kind: 'nm', key, id: '', side: 'front', size: 'normal', set: '', cn: '', name: label });
+        }
+      }
+    }
     if (!key) return;
 
     const rec = memCache.get(key);
     if (!isRecordFresh(rec)) {
-      const meta = keyMetaMap.get(key) || parseCardImageUrl(img.dataset.mtgchOrigSrc || getRawImgSrc(img));
+      const meta = keyMetaMap.get(key) || (img ? parseCardImageUrl(img.dataset.mtgchOrigSrc || getRawImgSrc(img)) : null);
       if (meta) enqueueLookup(meta, true);
       return;
     }
 
-    const side = img.dataset.mtgchSide || 'front';
     const effectiveSide = side === 'back' || rec.defaultSide === 'back' ? 'back' : 'front';
     const faceText = effectiveSide === 'back' ? rec.face1Text || rec.face0Text : rec.face0Text;
     if (!faceText) {
@@ -3250,7 +3524,6 @@
     const hasActiveOverlay = sib && sib.classList && sib.classList.contains('mtgch-zh-oracle') && sib.style.display !== 'none';
     if (dialog.dataset.mtgchDetailSig === sig && hasActiveOverlay) return;
 
-    // Restore any previous face's translated title/typeLine before applying new face
     const prevSaved = detailTextNodesMap.get(dialog);
     if (prevSaved) {
       for (const [tn, st] of prevSaved.entries()) {
@@ -3259,30 +3532,8 @@
       prevSaved.clear();
     }
 
-    // 1. Replace oracle text via React-safe sibling overlay (never mutates React's children inside oracleEl!)
-    if (faceText.oracleHtml) {
-      let zhBox =
-        oracleEl.nextElementSibling && oracleEl.nextElementSibling.classList.contains('mtgch-zh-oracle')
-          ? oracleEl.nextElementSibling
-          : null;
-      if (!zhBox) {
-        zhBox = document.createElement('div');
-        zhBox.className = 'mtgch-zh-oracle';
-        zhBox.setAttribute('translate', 'no');
-        zhBox.style.cssText = 'font-size:inherit;color:inherit;white-space:normal;';
-        oracleEl.insertAdjacentElement('afterend', zhBox);
-      }
-      zhBox.replaceChildren(buildOracleFragmentFromMtgchHtml(faceText.oracleHtml));
-      zhBox.style.display = '';
-      oracleEl.style.display = 'none';
-      oracleEl.dataset.mtgchOrigHidden = '1';
-    } else if (oracleEl.dataset.mtgchOrigHidden === '1') {
-      oracleEl.style.display = '';
-      delete oracleEl.dataset.mtgchOrigHidden;
-      if (sib && sib.classList && sib.classList.contains('mtgch-zh-oracle')) sib.style.display = 'none';
-    }
+    applyOracleOverlay(oracleEl, faceText.oracleHtml);
 
-    // 2. Translate card title & type line inside dialog in-place (React-safe Text.nodeValue)
     const targetNameEn = (faceText.nameEn || '').toLowerCase();
     const targetTypeEn = normalizeTypeLineForCompare(faceText.typeLineEn);
     if (faceText.name || faceText.typeLine) {
@@ -3323,11 +3574,424 @@
     dialog.dataset.mtgchDetailSig = sig;
   }
 
+  // Translate CardSheet (.es-cs) & Classic Card Box (.es-ct)
+  function translateCardSheetContainer(container, nameSel, typeSel, oracleSel) {
+    if (!container || !container.isConnected) return;
+    const nameEl = container.querySelector(nameSel);
+    const oracleEl = container.querySelector(oracleSel);
+    if (!nameEl || !oracleEl) return;
+
+    if (!settings.translateUI || isAltPeeking) {
+      restoreCardDetailDialog(container, oracleEl);
+      return;
+    }
+
+    // Preserve original English name in dataset so re-scans after translation still know the card
+    let enName = container.dataset.mtgchSheetEnName || '';
+    const currentNameText = (nameEl.textContent || '').trim();
+    if (!enName && currentNameText && !/[\u4e00-\u9fff]/.test(currentNameText)) {
+      enName = currentNameText;
+      container.dataset.mtgchSheetEnName = enName;
+    } else if (currentNameText && !/[\u4e00-\u9fff]/.test(currentNameText) && currentNameText !== enName) {
+      enName = currentNameText;
+      container.dataset.mtgchSheetEnName = enName;
+      delete container.dataset.mtgchDetailSig;
+    }
+
+    const img = container.querySelector('img[data-mtgch-key]');
+    let key = img && img.dataset.mtgchKey ? img.dataset.mtgchKey : '';
+    let side = img && img.dataset.mtgchSide ? img.dataset.mtgchSide : 'front';
+    if (!key && enName) {
+      key = `nm:${enName.toLowerCase()}`;
+      if (!keyMetaMap.has(key)) {
+        keyMetaMap.set(key, { kind: 'nm', key, id: '', side: 'front', size: 'normal', set: '', cn: '', name: enName });
+      }
+    }
+    if (!key) return;
+
+    const rec = memCache.get(key);
+    if (!isRecordFresh(rec)) {
+      const meta = keyMetaMap.get(key);
+      if (meta) enqueueLookup(meta, true);
+      return;
+    }
+
+    const effectiveSide = side === 'back' || rec.defaultSide === 'back' ? 'back' : 'front';
+    const faceText = effectiveSide === 'back' ? rec.face1Text || rec.face0Text : rec.face0Text;
+    if (!faceText) return;
+
+    const sig = `${key}:${effectiveSide}`;
+    const sib = oracleEl.nextElementSibling;
+    const hasActiveOverlay = sib && sib.classList && sib.classList.contains('mtgch-zh-oracle') && sib.style.display !== 'none';
+    if (container.dataset.mtgchDetailSig === sig && hasActiveOverlay) return;
+
+    let saved = detailTextNodesMap.get(container);
+    if (saved) {
+      for (const [tn, st] of saved.entries()) {
+        if (tn.isConnected && tn.nodeValue === st.applied) tn.nodeValue = st.orig;
+      }
+      saved.clear();
+    } else {
+      saved = new Map();
+      detailTextNodesMap.set(container, saved);
+    }
+
+    applyOracleOverlay(oracleEl, faceText.oracleHtml);
+    if (faceText.name) setLongestTextNodeInEl(container, nameEl, faceText.name, saved);
+    const typeEl = container.querySelector(typeSel);
+    if (typeEl && faceText.typeLine) setLongestTextNodeInEl(container, typeEl, faceText.typeLine, saved);
+
+    container.dataset.mtgchDetailSig = sig;
+  }
+
   function scanAllCardDetailDialogs() {
     if (!document.body) return;
     const oracles = document.querySelectorAll('[data-testid="card-detail-oracle"]');
     for (const el of oracles) {
       translateCardDetailDialog(el);
+    }
+    const sheets = document.querySelectorAll('.es-cs');
+    for (const sheet of sheets) {
+      translateCardSheetContainer(sheet, '.es-cs-h1 h2', '.es-cs-tl', '.es-ct-o');
+    }
+    const classics = document.querySelectorAll('.es-ct');
+    for (const box of classics) {
+      if (box.closest('.es-cs')) continue;
+      translateCardSheetContainer(box, '.es-ct-fh b', '.es-ct-tl', '.es-ct-o');
+    }
+  }
+
+  // =========================================================================
+  // 9c. Game Log Full-Line Translator (.gl-line, .gl-turn, .gl-phase, .gl-card-name)
+  // =========================================================================
+  const LOG_ZONE_MAP = {
+    Library: '牌库',
+    Hand: '手牌',
+    Battlefield: '战场',
+    Graveyard: '坟墓场',
+    Exile: '放逐区',
+    Stack: '堆叠',
+    Command: '统帅区',
+    Sideboard: '备牌',
+  };
+
+  const LOG_PHASE_MAP = {
+    UNTAP: '重置步骤',
+    UPKEEP: '维持步骤',
+    DRAW: '抓牌步骤',
+    MAIN1: '行动阶段 1',
+    PRECOMBAT_MAIN: '行动阶段 1',
+    COMBAT_BEGIN: '战斗开始',
+    BEGIN_COMBAT: '战斗开始',
+    COMBAT_DECLARE_ATTACKERS: '宣告攻击者',
+    COMBAT_DECLARE_BLOCKERS: '宣告阻挡者',
+    COMBAT_FIRST_STRIKE_DAMAGE: '先攻伤害',
+    COMBAT_DAMAGE: '战斗伤害',
+    COMBAT_END: '战斗结束',
+    MAIN2: '行动阶段 2',
+    POSTCOMBAT_MAIN: '行动阶段 2',
+    END_OF_TURN: '结束步骤',
+    END: '结束步骤',
+    CLEANUP: '清除步骤',
+  };
+
+  function translateGameLogSentence(en) {
+    let out = en;
+    const Z = '(Library|Hand|Battlefield|Graveyard|Exile|Stack|Command|Sideboard)';
+
+    out = out.replace(new RegExp(`^(.+?): ${Z} -> ${Z}$`), (_, who, fromZ, toZ) => {
+      const subject = who === 'a card' ? '一张牌' : who;
+      return `${subject}：${LOG_ZONE_MAP[fromZ] || fromZ} → ${LOG_ZONE_MAP[toZ] || toZ}`;
+    });
+
+    out = out.replace(/^Game started\. (.+) goes first\.$/, '对局开始，$1 先手。');
+    out = out.replace(/^(.+) chose to mulligan\.?$/, '$1 选择调度。');
+    out = out.replace(/^(.+) mulliganed to (\d+)\.?$/, '$1 调度至 $2 张。');
+    out = out.replace(/^(.+) keeps (\d+) cards? after (\d+) mulligans?\.?$/, '$1 调度 $3 次后保留 $2 张。');
+    out = out.replace(/^(.+) (?:keeps|kept) (\d+)(?: cards?)?\.?$/, '$1 保留了 $2 张。');
+    out = out.replace(/^(.+) has kept a hand of (\d+) cards?\.?$/, '$1 保留了 $2 张起手。');
+    out = out.replace(/^(.+) shuffled their library\.?$/, '$1 洗了牌库。');
+
+    out = out.replace(/^(.+?) played (.+)$/, '$1 使用了 $2');
+    out = out.replace(/^(.+?) cast (.+?)( targeting)?$/, (_, p, c, tgt) => `${p} 施放了 ${c}${tgt ? '（指定目标）' : ''}`);
+    out = out.replace(
+      /^(.+?) activated (.+?)( targeting)?$/,
+      (_, p, c, tgt) => `${p} 起动了 ${c}${tgt ? '（指定目标）' : ''}`
+    );
+    out = out.replace(
+      /^(.+?) triggered (.+?)( targeting)?$/,
+      (_, p, c, tgt) => `${p} 触发了 ${c}${tgt ? '（指定目标）' : ''}`
+    );
+    out = out.replace(/^(.+?) declared (\d+) attackers?$/, '$1 宣告了 $2 个攻击者');
+    out = out.replace(/^(.+?) declared (\d+) blockers?$/, '$1 宣告了 $2 个阻挡者');
+    out = out.replace(/^(.+)'s life: (\d+) -> (\d+)$/, '$1 的生命：$2 → $3');
+    out = out.replace(/^(.+) deals (\d+) combat damage to (.+?)\.?$/, '$1 对 $3 造成 $2 点战斗伤害。');
+    out = out.replace(/^(.+) deals (\d+) damage to (.+?)\.?$/, '$1 对 $3 造成 $2 点伤害。');
+    out = out.replace(
+      /^(.+) got (\d+) ([+-]\d+\/[+-]\d+) counter\(s\) \((\d+) total\)$/,
+      '$1 获得 $2 个 $3 指示物（共 $4 个）'
+    );
+    out = out.replace(/^(.+) phased out\.?$/, '$1 跃离。');
+    out = out.replace(/^(.+) phased in\.?$/, '$1 跃回。');
+    out = out.replace(/^(.+) took back their last action\.?$/, '$1 撤销了上一步操作。');
+    out = out.replace(
+      /^(.+) surveiled \((\d+) to (top|graveyard)\)$/,
+      (_, p, n, w) => `${p} 刺探 ${n} 张（置于${w === 'top' ? '牌库顶' : '坟墓场'}）`
+    );
+    out = out.replace(/^(.+) scried (\d+)\.?$/, '$1 占卜 $2。');
+    out = out.replace(/^(.+) enters(?: the battlefield)? tapped\.?$/, '$1 横置进场。');
+    out = out.replace(/^Combat ended\.?$/, '战斗阶段结束。');
+    out = out.replace(/^Send countered spell to Graveyard\.?$/, '已被反击的咒语置入坟墓场。');
+    out = out.replace(/^(.+?) milled (.+?) and (.+?)\.?$/, '$1 磨掉了 $2 与 $3。');
+    out = out.replace(/^(.+?) milled (\d+) cards?\.?$/, '$1 磨掉了 $2 张牌。');
+    out = out.replace(/^(.+?) draws? (\d+) cards?\.?$/, '$1 抓了 $2 张牌。');
+    out = out.replace(/^(.+?) draws? a card\.?$/, '$1 抓了一张牌。');
+    out = out.replace(/^(.+) removed from stack\.?$/, '$1 离开堆叠。');
+    out = out.replace(/^removed from stack\.?$/, '离开堆叠。');
+
+    out = out.replace(/\[Zone Changer: (.+?)\]/g, '[区域变更：$1]');
+    out = out.replace(/\[Attacker: (.+?)\]/g, '[攻击者：$1]');
+    out = out.replace(/\[Phase: (.+?)\]/g, '[阶段：$1]');
+    out = out.replace(/\[Targeting: (.+?)\]/g, '[目标：$1]');
+    out = out.replace(/\[Card: (.+?)\]/g, '[卡牌：$1]');
+    out = out.replace(/\[Activator: (.+?)\]/g, '[起动者：$1]');
+    out = out.replace(/\[SpellAbility: (.+?)\]/g, '[异能：$1]');
+
+    if (out !== en) out = out.replace(/\.\s*$/, '。');
+    return out;
+  }
+
+  const logLineSavedMap = new WeakMap(); // lineEl -> Array<{ node: Text, orig: string, applied: string }>
+
+  function restoreLogLine(lineEl) {
+    const saved = logLineSavedMap.get(lineEl);
+    if (!saved) return;
+    for (const entry of saved) {
+      if (entry.node.isConnected && entry.node.nodeValue === entry.applied) {
+        entry.node.nodeValue = entry.orig;
+      }
+    }
+    logLineSavedMap.delete(lineEl);
+    delete lineEl.dataset.mtgchLogDone;
+  }
+
+  function translateGameLogLine(lineEl) {
+    if (!lineEl || !lineEl.isConnected) return;
+    if (!settings.translateUI) {
+      restoreLogLine(lineEl);
+      return;
+    }
+    if (lineEl.dataset.mtgchLogDone === '1') return;
+
+    const gaps = [[]];
+    let hasImg = false;
+    (function collect(node) {
+      for (let c = node.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType === Node.TEXT_NODE) {
+          gaps[gaps.length - 1].push(c);
+        } else if (c.nodeType === Node.ELEMENT_NODE) {
+          if (c.tagName === 'IMG') {
+            hasImg = true;
+          } else if (c.classList && (c.classList.contains('gl-card-name') || c.classList.contains('gl-card-name-static'))) {
+            gaps.push([]);
+          } else {
+            collect(c);
+          }
+        }
+      }
+    })(lineEl);
+
+    if (hasImg) return;
+
+    let assembled = '';
+    for (let i = 0; i < gaps.length; i++) {
+      if (i > 0) assembled += `\u0001${i - 1}\u0001`;
+      for (const tn of gaps[i]) assembled += tn.nodeValue || '';
+    }
+    const trimmed = assembled.replace(/\s+/g, ' ').trim();
+    if (!trimmed || /[\u4e00-\u9fff]/.test(trimmed)) return;
+
+    const zh = translateGameLogSentence(trimmed);
+    if (!zh || zh === trimmed) return;
+
+    const parts = [];
+    let last = 0;
+    let m;
+    const re = /\u0001(\d+)\u0001/g;
+    while ((m = re.exec(zh))) {
+      parts.push(zh.slice(last, m.index));
+      if (Number(m[1]) !== parts.length - 1) return;
+      last = re.lastIndex;
+    }
+    parts.push(zh.slice(last));
+    if (parts.length !== gaps.length) return;
+    for (let i = 0; i < gaps.length; i++) {
+      if (parts[i] && gaps[i].length === 0) return;
+    }
+
+    const saved = [];
+    for (let i = 0; i < gaps.length; i++) {
+      const nodes = gaps[i];
+      if (!nodes.length) continue;
+      saved.push({ node: nodes[0], orig: nodes[0].nodeValue, applied: parts[i] });
+      nodes[0].nodeValue = parts[i];
+      for (let k = 1; k < nodes.length; k++) {
+        saved.push({ node: nodes[k], orig: nodes[k].nodeValue, applied: '' });
+        nodes[k].nodeValue = '';
+      }
+    }
+    logLineSavedMap.set(lineEl, saved);
+    lineEl.dataset.mtgchLogDone = '1';
+  }
+
+  function translateLogCardNameButton(btn) {
+    if (!btn || !btn.isConnected) return;
+
+    if (!settings.translateUI || isAltPeeking) {
+      if (btn.dataset.mtgchEnName && btn.dataset.mtgchZhApplied === '1') {
+        const tw = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT);
+        const first = tw.nextNode();
+        if (first) first.nodeValue = btn.dataset.mtgchEnName;
+        delete btn.dataset.mtgchZhApplied;
+      }
+      return;
+    }
+
+    let enName = btn.dataset.mtgchEnName || '';
+    const cur = (btn.textContent || '').trim();
+    if (!enName && cur && !/[\u4e00-\u9fff]/.test(cur)) {
+      enName = cur;
+      btn.dataset.mtgchEnName = enName;
+    }
+    if (!enName) return;
+    if (btn.dataset.mtgchZhApplied === '1' && /[\u4e00-\u9fff]/.test(cur)) return;
+
+    const key = `nm:${enName.toLowerCase()}`;
+    const rec = memCache.get(key);
+    if (!isRecordFresh(rec)) {
+      if (!keyMetaMap.has(key)) {
+        keyMetaMap.set(key, { kind: 'nm', key, id: '', side: 'front', size: 'normal', set: '', cn: '', name: enName });
+      }
+      enqueueLookup(keyMetaMap.get(key), false);
+      return;
+    }
+
+    const zhName = rec.defaultSide === 'back' ? rec.face1Text?.name || rec.cardName : rec.face0Text?.name || rec.cardName;
+    if (!zhName || zhName === enName) return;
+
+    const tw = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT);
+    const first = tw.nextNode();
+    if (first) {
+      first.nodeValue = zhName;
+      let extra;
+      while ((extra = tw.nextNode())) extra.nodeValue = '';
+      btn.dataset.mtgchZhApplied = '1';
+    }
+  }
+
+  function scanAllGameLogs() {
+    if (!document.body) return;
+
+    // 1. Turn headers (.gl-turn)
+    const turns = document.querySelectorAll('.gl-turn');
+    for (const el of turns) {
+      const num = el.querySelector('.gl-turn-num');
+      if (num) {
+        const tw = document.createTreeWalker(num, NodeFilter.SHOW_TEXT);
+        const tn = tw.nextNode();
+        if (tn) {
+          const st = textStateMap.get(tn);
+          if (!settings.translateUI) {
+            if (st && tn.nodeValue === st.applied) tn.nodeValue = st.orig;
+            textStateMap.delete(tn);
+          } else if (!(st && tn.nodeValue === st.applied)) {
+            const cur = (tn.nodeValue || '').trim();
+            if (/^T(\d+|\?)$/.test(cur)) {
+              const zh = `第 ${cur.slice(1)} 回合`;
+              textStateMap.set(tn, { orig: tn.nodeValue, applied: zh });
+              tn.nodeValue = zh;
+            }
+          }
+        }
+      }
+      const own = el.querySelector('.gl-turn-owner');
+      if (own) {
+        const tw = document.createTreeWalker(own, NodeFilter.SHOW_TEXT);
+        const tn = tw.nextNode();
+        if (tn) {
+          const cur = (tn.nodeValue || '').trim();
+          const st = textStateMap.get(tn);
+          if (!settings.translateUI) {
+            if (st && tn.nodeValue === st.applied) tn.nodeValue = st.orig;
+            textStateMap.delete(tn);
+          } else if (!(st && tn.nodeValue === st.applied)) {
+            let zh = null;
+            if (cur === 'Your turn') zh = '你的回合';
+            else if (cur === "Opponent's turn") zh = '对手回合';
+            else if (/^(.+)'s turn$/.test(cur)) zh = cur.replace(/^(.+)'s turn$/, '$1 的回合');
+            if (zh) {
+              textStateMap.set(tn, { orig: tn.nodeValue, applied: zh });
+              tn.nodeValue = zh;
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Phase headers (.gl-phase)
+    const phases = document.querySelectorAll('.gl-phase');
+    for (const el of phases) {
+      const tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let tn;
+      while ((tn = tw.nextNode())) {
+        const st = textStateMap.get(tn);
+        if (!settings.translateUI) {
+          if (st && tn.nodeValue === st.applied) tn.nodeValue = st.orig;
+          textStateMap.delete(tn);
+          continue;
+        }
+        if (st && tn.nodeValue === st.applied) continue;
+        const cur = (tn.nodeValue || '').trim();
+        const zh = LOG_PHASE_MAP[cur.toUpperCase()] || LOG_PHASE_MAP[cur.replace(/\s+/g, '_').toUpperCase()];
+        if (zh) {
+          textStateMap.set(tn, { orig: tn.nodeValue, applied: zh });
+          tn.nodeValue = zh;
+        }
+      }
+    }
+
+    // 3. Log event lines (.gl-line)
+    const lines = document.querySelectorAll('.gl-line');
+    for (const line of lines) {
+      translateGameLogLine(line);
+    }
+
+    // 4. Card name buttons (.gl-card-name, .gl-card-name-static)
+    const cardBtns = document.querySelectorAll('.gl-card-name, .gl-card-name-static');
+    for (const btn of cardBtns) {
+      translateLogCardNameButton(btn);
+    }
+
+    // 5. Log details (.gl-detail)
+    const details = document.querySelectorAll('.gl-detail');
+    for (const d of details) {
+      const tw = document.createTreeWalker(d, NodeFilter.SHOW_TEXT);
+      let tn;
+      while ((tn = tw.nextNode())) {
+        const st = textStateMap.get(tn);
+        if (!settings.translateUI) {
+          if (st && tn.nodeValue === st.applied) tn.nodeValue = st.orig;
+          textStateMap.delete(tn);
+          continue;
+        }
+        if (st && tn.nodeValue === st.applied) continue;
+        const raw = tn.nodeValue || '';
+        if (raw.includes('Discarded:')) {
+          const next = raw.replace('Discarded:', '弃置：');
+          textStateMap.set(tn, { orig: raw, applied: next });
+          tn.nodeValue = next;
+        }
+      }
     }
   }
 
@@ -3338,7 +4002,11 @@
       return;
     }
     if (root.nodeType !== Node.ELEMENT_NODE) return;
-    if (isExcludedForUi(root)) return;
+    if (isExcludedForUi(root)) {
+      scanAllCardDetailDialogs();
+      scanAllGameLogs();
+      return;
+    }
 
     processElementAttrs(root);
 
@@ -3352,6 +4020,7 @@
       }
     }
     scanAllCardDetailDialogs();
+    scanAllGameLogs();
   }
 
   const pendingUiRoots = new Set();
@@ -3455,6 +4124,7 @@
             isAltPeeking = true;
             reapplyAllTrackedImages();
             scanAllCardDetailDialogs();
+            scanAllGameLogs();
             updateUIStats();
           }
         }
@@ -3467,6 +4137,7 @@
       isAltPeeking = false;
       reapplyAllTrackedImages();
       scanAllCardDetailDialogs();
+      scanAllGameLogs();
       updateUIStats();
     };
 
