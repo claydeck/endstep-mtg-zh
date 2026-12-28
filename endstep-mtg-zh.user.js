@@ -1726,7 +1726,6 @@
     '.es-lb-who',
     '.wr-player-nameplate',
     '.es-tbl-name',
-    '.es-tbl-who',
     '.es-play-tname',
     '.es-lib-name',
     '.es-tbl-deck-n',
@@ -2109,6 +2108,7 @@
     ['Unpredictable', '出牌激进难测'],
     ['Experimental', '实验性'],
     ['Mirrors your deck · choose another', '镜像你的套牌 · 点击更换'],
+    ['Mirrors your deck', '镜像你的套牌'],
     ['Auto-pilot, mirrors your deck', '自动托管，镜像使用你的套牌'],
     ["Choose the AI's deck", '选择 AI 使用的套牌'],
     ['The bot plays it', '由 AI 操控该套牌'],
@@ -2123,7 +2123,7 @@
     ['Booster', '常规补充包'],
     ['Winston', '温斯顿轮抽'],
     ["Rich Man's", '富豪轮抽'],
-    ['Match', '赛制'],
+    ['Match', '局制'],
     ['Players', '人数'],
     ['Clock', '对局计时'],
     ['No clock', '无计时'],
@@ -3431,7 +3431,10 @@
   }
 
   const UI_PATTERNS = [
-    [/^(\d+)\s+online\s*·\s*(\d+)\s+games?$/i, (_, a, b) => `${a} 人在线 · ${b} 局对战`],
+    [/^(\d[\d,]*)\s+online\s*·\s*(\d[\d,]*)\s+games?$/i, (_, a, b) => `${a} 人在线 · ${b} 局对战`],
+    [/^(\d+)\s+of\s+(\d+)$/, (_, a, b) => `${a} / ${b}`],
+    [/^(\d+)\s+open seats?$/i, (_, n) => `${n} 个空位`],
+    [/^(\d+)\s+friends?\s+online$/i, (_, n) => `${n} 位好友在线`],
     [/^Keep (\d+)$/, (_, n) => `保留 ${n} 张`],
     [/^Keep this (\d+)-card hand, or mulligan\?$/, (_, n) => `保留这手 ${n} 张牌，还是调度？`],
     [/^Mulligan to (\d+)$/, (_, n) => `调度至 ${n} 张`],
@@ -4423,8 +4426,47 @@
       const kw = translateInGameKeyword(normalized);
       if (kw) return kw;
     }
+
+    // Generic middle-dot ("A · B") composite splitter (e.g. "Practice · Constructed", "Ranked · Modern")
+    if (normalized.includes(' · ')) {
+      const parts = normalized.split(' · ');
+      if (parts.length >= 2 && parts.length <= 4) {
+        let changed = 0;
+        let allSafe = true;
+        const out = parts.map((p) => {
+          const t = p.trim();
+          if (!t) return p;
+          if (/^[\d,./%+:-]+$/.test(t)) return t;
+          const tr = translateUiString(t);
+          if (tr && tr !== t) {
+            changed += 1;
+            return tr;
+          }
+          allSafe = false;
+          return t;
+        });
+        if (changed > 0 && (allSafe || changed >= 1)) {
+          return out.join(' · ');
+        }
+      }
+    }
     return null;
   }
+
+  // System placeholders that live inside user-content containers (.es-tbl-deck-n / .es-tbl-name)
+  // so we translate Endstep's built-in prompts without ever touching a player's username or deck name.
+  const SYSTEM_SLOT_PLACEHOLDERS = new Set([
+    'Mirrors your deck · choose another',
+    'Mirrors your deck',
+    'Auto-pilot, mirrors your deck',
+    'Choose your deck',
+    'Choose your deck.',
+    "Choose the AI's deck",
+    'No deck: the engine deals one',
+    'No deck needed',
+    'No deck chosen',
+    'Open seat',
+  ]);
 
   const textStateMap = new WeakMap(); // Text -> { orig, applied }
   const attrStateMap = new WeakMap(); // Element -> { [attr]: { orig, applied } }
@@ -4436,9 +4478,31 @@
     return Boolean(el.closest && el.closest(UI_EXCLUDE_SELECTOR));
   }
 
+  function translateSpecialContextText(textNode, trimmed) {
+    const parent = textNode.parentElement;
+    if (!parent) return null;
+
+    // Top-bar live counter: <b>1,653</b><span> online</span><span> · </span><b>314</b><span> games</span>
+    if (parent.closest('.es-live-fig')) {
+      if (trimmed === 'online') return '人在线';
+      if (trimmed === 'games' || trimmed === 'game') return '局对战';
+    }
+    if (parent.closest('.es-play-sec-count') && trimmed === 'online') {
+      return '人在线';
+    }
+
+    // System placeholders inside .es-tbl-deck-n / .es-tbl-name (without touching real deck/player names)
+    if (parent.closest('.es-tbl-deck-n, .es-tbl-name')) {
+      const norm = trimmed.replace(/\u2019/g, "'").replace(/\u00A0/g, ' ');
+      if (SYSTEM_SLOT_PLACEHOLDERS.has(norm) || /^\d+\s+open seats?$/i.test(norm)) {
+        return translateUiString(norm);
+      }
+    }
+    return null;
+  }
+
   function processTextNode(textNode) {
     if (!textNode || textNode.nodeType !== Node.TEXT_NODE) return;
-    if (isExcludedForUi(textNode)) return;
 
     const cur = textNode.nodeValue || '';
     const state = textStateMap.get(textNode);
@@ -4456,7 +4520,11 @@
     const trimmed = cur.trim();
     if (!trimmed) return;
 
-    const zh = translateUiString(trimmed);
+    let zh = translateSpecialContextText(textNode, trimmed);
+    if (!zh) {
+      if (isExcludedForUi(textNode)) return;
+      zh = translateUiString(trimmed);
+    }
     if (!zh || zh === trimmed) return;
 
     let leading = cur.slice(0, cur.indexOf(trimmed));
@@ -5494,7 +5562,7 @@
       return;
     }
     if (root.nodeType !== Node.ELEMENT_NODE) return;
-    if (isExcludedForUi(root)) {
+    if (isExcludedForUi(root) && !(root.matches && root.matches('.es-tbl-deck-n, .es-tbl-name'))) {
       scanAllCardDetailDialogs();
       scanAllGameLogs();
       scanInGameCardNameTriggers();
